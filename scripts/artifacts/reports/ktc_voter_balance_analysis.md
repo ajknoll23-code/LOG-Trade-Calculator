@@ -1,7 +1,7 @@
 # KTC Voter-Balance Research Analysis
 
 Method: `ktc-voter-balance-analysis-v1`  
-Source generated at: `2026-12-02T05:14:52.229327`  
+Source generated at: `2026-12-02T12:59:58.733829`  
 Status: `research_only_no_market_value_change`
 
 ## Critical interpretation

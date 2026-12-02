@@ -16,8 +16,8 @@ Policy SHA256: `bafc53164f6d98448965c5d0b531b14be31a3d744f0e4a44d6cdac71b6c05247
 
 | Pos | N | Median half-width | Median provider component | Median history component | Median availability component |
 |---|---:|---:|---:|---:|---:|
-| QB | 64 | 44.7% | 12.2% | 17.2% | 28.9% |
-| RB | 97 | 27.7% | 14.0% | 18.5% | 4.3% |
+| QB | 64 | 44.7% | 12.1% | 17.2% | 28.9% |
+| RB | 97 | 27.8% | 14.1% | 18.5% | 4.3% |
 | WR | 114 | 29.1% | 15.1% | 22.5% | 6.9% |
 | TE | 44 | 25.7% | 9.5% | 19.2% | 7.1% |
 | DL | 87 | 26.0% | 11.5% | 20.9% | 5.2% |
@@ -31,7 +31,7 @@ Policy SHA256: `bafc53164f6d98448965c5d0b531b14be31a3d744f0e4a44d6cdac71b6c05247
 |---|---|---:|---:|---:|---:|---|
 | jameis winston | QB | 1086 | 0 | 2172 | 100.0% | very_high |
 | tyrel dodson | LB | 4295 | 0 | 8590 | 100.0% | very_high |
-| anthony richardson | QB | 879 | 17 | 1741 | 98.1% | very_high |
+| anthony richardson | QB | 879 | 17 | 1741 | 98.0% | very_high |
 | adam randall | RB | 935 | 25 | 1845 | 97.3% | very_high |
 | malik nabers | WR | 4083 | 160 | 8006 | 96.1% | very_high |
 | jj mccarthy | QB | 813 | 51 | 1575 | 93.8% | very_high |
@@ -42,7 +42,7 @@ Policy SHA256: `bafc53164f6d98448965c5d0b531b14be31a3d744f0e4a44d6cdac71b6c05247
 | brashard smith | RB | 739 | 70 | 1408 | 90.6% | very_high |
 | will johnson | DB | 2222 | 268 | 4176 | 87.9% | very_high |
 | jordan james | RB | 809 | 107 | 1511 | 86.8% | very_high |
-| jalen mcmillan | WR | 2452 | 335 | 4569 | 86.3% | very_high |
+| jalen mcmillan | WR | 2452 | 333 | 4571 | 86.4% | very_high |
 | nick bosa | DL | 3823 | 545 | 7101 | 85.7% | very_high |
 | alec pierce | WR | 4405 | 689 | 8121 | 84.4% | very_high |
 | jake tonges | TE | 1108 | 199 | 2017 | 82.0% | very_high |
