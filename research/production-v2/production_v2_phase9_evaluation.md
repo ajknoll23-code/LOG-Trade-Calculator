@@ -2,12 +2,12 @@
 
 ## Status
 
-**CALIBRATION_REVIEW_ELIGIBLE_NOT_DEPLOYMENT**
+**STABILITY_REVIEW_ELIGIBLE_NOT_AUTO_DEPLOYMENT**
 
 - Production files mutated: **0**
 - Deployment authorized: **No**
 - Frozen candidate matrix: **120 V2 variants + deployed control**
-- Completed consecutive weeks: **11**
+- Completed consecutive weeks: **12**
 
 ## Frozen protocol
 
@@ -27,9 +27,9 @@
 
 ## Completed outcome state
 
-- Outcome refresh: `2026-11-24T23:49:33.035212Z`
-- Completed weeks recognized: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]**
-- Consecutive prefix used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]**
+- Outcome refresh: `2026-12-02T05:14:57.067706Z`
+- Completed weeks recognized: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**
+- Consecutive prefix used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**
 
 ## weeks_1_to_4
 
@@ -91,6 +91,46 @@ Phase-8 monitoring reference rank: **65 / 121**
 | 9 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.642781 | 0.036041 | 0.735109 |
 | 10 | `fp_0.00__history_0.25__documented__floor_0.10` | 0% | 25% | documented | 0.10 | 0.64212 | 0.03538 | 0.733744 |
 
+## weeks_9_to_12
+
+Weeks: **[9, 10, 11, 12]**  
+Active normal-candidate players: **452**  
+Deployed control rank: **117 / 121**  
+Phase-8 monitoring reference rank: **78 / 121**
+
+| Rank | Variant | FP wt | History wt | Ranks | Floor | Primary Spearman | Δ vs deployed | Pairwise |
+|---:|---|---:|---:|---|---:|---:|---:|---:|
+| 1 | `fp_0.00__history_0.25__documented__floor_0.10` | 0% | 25% | documented | 0.10 | 0.52175 | 0.029744 | 0.687226 |
+| 2 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.521454 | 0.029448 | 0.687907 |
+| 3 | `fp_0.00__history_0.25__documented__floor_0.05` | 0% | 25% | documented | 0.05 | 0.52136 | 0.029354 | 0.68675 |
+| 4 | `fp_0.00__history_0.25__documented__floor_0.20` | 0% | 25% | documented | 0.20 | 0.520156 | 0.02815 | 0.688741 |
+| 5 | `fp_0.25__history_0.25__documented__floor_0.10` | 25% | 25% | documented | 0.10 | 0.518625 | 0.026619 | 0.685917 |
+| 6 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.518526 | 0.02652 | 0.686766 |
+| 7 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.518377 | 0.026371 | 0.686643 |
+| 8 | `fp_0.25__history_0.25__documented__floor_0.05` | 25% | 25% | documented | 0.05 | 0.518132 | 0.026126 | 0.685412 |
+| 9 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.518012 | 0.026006 | 0.685775 |
+| 10 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.51795 | 0.025944 | 0.68528 |
+
+## weeks_1_to_12
+
+Weeks: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**  
+Active normal-candidate players: **502**  
+Deployed control rank: **103 / 121**  
+Phase-8 monitoring reference rank: **64 / 121**
+
+| Rank | Variant | FP wt | History wt | Ranks | Floor | Primary Spearman | Δ vs deployed | Pairwise |
+|---:|---|---:|---:|---|---:|---:|---:|---:|
+| 1 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.648135 | 0.032147 | 0.737211 |
+| 2 | `fp_0.75__history_0.25__documented__floor_0.20` | 75% | 25% | documented | 0.20 | 0.64758 | 0.031592 | 0.738466 |
+| 3 | `fp_0.25__history_0.25__documented__floor_0.20` | 25% | 25% | documented | 0.20 | 0.647493 | 0.031505 | 0.738328 |
+| 4 | `fp_0.00__history_0.25__documented__floor_0.20` | 0% | 25% | documented | 0.20 | 0.647013 | 0.031025 | 0.738149 |
+| 5 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.647005 | 0.031017 | 0.736101 |
+| 6 | `fp_0.75__history_0.25__evidence_hybrid__floor_0.15` | 75% | 25% | evidence_hybrid | 0.15 | 0.646943 | 0.030955 | 0.737687 |
+| 7 | `fp_0.00__history_0.25__documented__floor_0.10` | 0% | 25% | documented | 0.10 | 0.646452 | 0.030464 | 0.734947 |
+| 8 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.646447 | 0.030459 | 0.736236 |
+| 9 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.646292 | 0.030304 | 0.735272 |
+| 10 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.646281 | 0.030293 | 0.734712 |
+
 ## Stability
 
 - Weeks 1–4 top: `fp_0.75__history_0.25__evidence_hybrid__floor_0.15`
@@ -101,6 +141,6 @@ Phase-8 monitoring reference rank: **65 / 121**
 
 ## Interpretation
 
-Phase 9 has enough evidence for calibration review. Compare the first and second four-week windows, cumulative results, position guardrails, and paired bootstrap before shortlisting settings.
+Phase 9 has entered stability review. A Phase-10 deployment review may be prepared only if improvements are stable across independent windows and materially beat the frozen deployed control without position-level regressions.
 
 Phase 9 never deploys a coefficient automatically. Any eventual winner must survive independent-window stability, position guardrails, bootstrap uncertainty, and comparison against the frozen deployed model before Phase 10.
