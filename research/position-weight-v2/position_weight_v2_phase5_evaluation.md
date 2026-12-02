@@ -1,7 +1,7 @@
 # Position Weight / Cross-Position Economics V2 — Phase 5 Prospective Evaluator
 
 Method: `position-weight-v2-phase5-prospective-v1`  
-Status: **`CALIBRATION_REVIEW_ELIGIBLE`**
+Status: **`STABILITY_REVIEW_ELIGIBLE`**
 
 ## Guardrail
 
@@ -9,7 +9,7 @@ Status: **`CALIBRATION_REVIEW_ELIGIBLE`**
 
 - Frozen at: **2026-09-06T01:51:36.482597Z**
 - Frozen prediction SHA256: `bfe708b0aa991a2cfbafbb008b60944349fc040134e4bcd67f8d3cf79691ca47`
-- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]**
+- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**
 - Full structural-allocation universe: **549**
 - Primary real-history cohort: **441**
 
@@ -28,19 +28,19 @@ Same-position pairs are excluded. A common global scale cannot change this metri
 
 | Variant | Players | Pairwise accuracy | Comparable cross-position pairs |
 |---|---:|---:|---:|
-| `deployed_control` | 422 | 0.7404 | 74352 |
-| `bridge_50` | 422 | 0.7485 | 74352 |
+| `deployed_control` | 423 | 0.7406 | 74924 |
+| `bridge_50` | 423 | 0.7514 | 74924 |
 
-Bridge-50 pairwise accuracy delta vs control: **+0.0082**
+Bridge-50 pairwise accuracy delta vs control: **+0.0109**
 
 ## Secondary normalized-error metric
 
 | Variant | Min-max MAE | Min-max RMSE |
 |---|---:|---:|
-| `deployed_control` | 0.1501 | 0.1897 |
-| `bridge_50` | 0.1124 | 0.1489 |
+| `deployed_control` | 0.1560 | 0.1947 |
+| `bridge_50` | 0.1096 | 0.1475 |
 
-Bridge-50 normalized MAE delta vs control: **-0.0378**
+Bridge-50 normalized MAE delta vs control: **-0.0465**
 
 ## Weekly structural allocation audit
 
@@ -57,6 +57,7 @@ Bridge-50 normalized MAE delta vs control: **-0.0378**
 | 9 | Yes | 23 | 34 | 27 | 12 | 29 | 43 | 24 |
 | 10 | Yes | 23 | 29 | 32 | 12 | 29 | 42 | 25 |
 | 11 | Yes | 24 | 29 | 31 | 12 | 32 | 40 | 24 |
+| 12 | Yes | 21 | 32 | 31 | 12 | 36 | 36 | 24 |
 
 ## Readiness ladder
 
