@@ -1,7 +1,7 @@
 # Replacement Level / Positional Scale V2 — Phase 5 Prospective Evaluator
 
 Method: `replacement-level-v2-phase5-prospective-v1`  
-Status: **`CALIBRATION_REVIEW_ELIGIBLE`**
+Status: **`STABILITY_REVIEW_ELIGIBLE`**
 
 ## Guardrail
 
@@ -10,10 +10,10 @@ Status: **`CALIBRATION_REVIEW_ELIGIBLE`**
 - Frozen candidate SHA256: `ab24d5d1a1483ada04c6ce44154dc58bba6b1ba16c520fbeaf71e199851297e6`
 - Frozen at: **2026-09-05T22:16:28.841347Z**
 - First eligible future week: **1**
-- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]**
+- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**
 - Full frozen candidate universe: **518**
 - Primary real-history cohort: **426**
-- Primary players with an active game: **415**
+- Primary players with an active game: **416**
 
 ## Frozen replacement-rank families
 
@@ -34,22 +34,22 @@ The future replacement point is derived from the realized future data itself via
 
 | Family | Pos-balanced MAE | Pos-balanced RMSE | Pooled MAE | Δ MAE vs control | Positions available |
 |---|---:|---:|---:|---:|---:|
-| `legacy_control` | 0.3387 | 0.4219 | 0.3269 | — | 7 |
-| `prior_limited_evidence` | 0.3218 | 0.4022 | 0.3066 | -0.0169 | 7 |
-| `stable_positions_only` | 0.3104 | 0.3897 | 0.2928 | -0.0283 | 7 |
-| `full_phase2_leaders` | 0.2960 | 0.3776 | 0.2813 | -0.0426 | 7 |
+| `legacy_control` | 0.3151 | 0.3941 | 0.3118 | — | 7 |
+| `prior_limited_evidence` | 0.2959 | 0.3713 | 0.2887 | -0.0192 | 7 |
+| `stable_positions_only` | 0.2834 | 0.3573 | 0.2737 | -0.0317 | 7 |
+| `full_phase2_leaders` | 0.2704 | 0.3478 | 0.2635 | -0.0447 | 7 |
 
 ## Future-only replacement structure
 
 | Pos | Future split rank | Replacement player | Active PPG at split |
 |---|---:|---|---:|
-| QB | 34 | tanner mckee | 10.4400 |
-| RB | 20 | josh jacobs | 15.1667 |
-| WR | 20 | luther burden | 12.2400 |
-| TE | 19 | kyle pitts | 6.4250 |
-| DL | 11 | maxx crosby | 12.0682 |
-| LB | 29 | anthony hill | 13.1111 |
-| DB | 34 | marlon humphrey | 8.6250 |
+| QB | 32 | baker mayfield | 11.6725 |
+| RB | 17 | ashton jeanty | 16.4750 |
+| WR | 19 | tetairoa mcmillan | 12.4818 |
+| TE | 18 | colston loveland | 6.7455 |
+| DL | 10 | tj watt | 12.5455 |
+| LB | 29 | quincy williams | 12.8182 |
+| DB | 29 | xavier watts | 9.0000 |
 
 ## Secondary availability-inclusive metric
 
@@ -57,10 +57,10 @@ The same candidate-independent future-relative-production test using cumulative 
 
 | Family | Pos-balanced MAE | Δ MAE vs control | Pooled MAE |
 |---|---:|---:|---:|
-| `legacy_control` | 0.3843 | — | 0.3806 |
-| `prior_limited_evidence` | 0.3679 | -0.0164 | 0.3601 |
-| `stable_positions_only` | 0.3568 | -0.0275 | 0.3463 |
-| `full_phase2_leaders` | 0.3602 | -0.0241 | 0.3467 |
+| `legacy_control` | 0.3519 | — | 0.3517 |
+| `prior_limited_evidence` | 0.3370 | -0.0150 | 0.3330 |
+| `stable_positions_only` | 0.3277 | -0.0243 | 0.3214 |
+| `full_phase2_leaders` | 0.3297 | -0.0223 | 0.3217 |
 
 ## Readiness ladder
 
