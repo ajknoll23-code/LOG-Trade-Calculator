@@ -1,7 +1,7 @@
 # Continuous Opportunity / Role Signal V2 — Phase 5 Prospective Evaluator
 
 Method: `opportunity-v2-phase5-prospective-v1`  
-Status: **`CALIBRATION_REVIEW_ELIGIBLE`**
+Status: **`STABILITY_REVIEW_ELIGIBLE`**
 
 ## Guardrail
 
@@ -10,9 +10,9 @@ Status: **`CALIBRATION_REVIEW_ELIGIBLE`**
 - Frozen candidate SHA256: `714e16500e36b45a302e8160a4c37c87a89297d6b4b3a2d9e80b654e43f0e611`
 - Frozen at: **2026-09-03T21:46:45.440775Z**
 - First eligible future week: **1**
-- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]**
+- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**
 - Eligible opportunity cohort: **426**
-- Players with active game in current window: **408**
+- Players with active game in current window: **409**
 
 ## Prospective metrics
 
@@ -20,9 +20,9 @@ Primary target: **Frozen Fundamental Value vs cumulative future fantasy points**
 
 | Variant | Total Spearman | Total pairwise | Active-PPG Spearman | Δ total Spearman vs control | Mean pos Δ total Spearman |
 |---|---:|---:|---:|---:|---:|
-| `deployed_control` | 0.5756 | 0.7072 | 0.6028 | — | — |
-| `bridge_w50` | 0.5730 | 0.7059 | 0.6052 | -0.0026 | +0.0015 |
-| `bridge_w40` | 0.5739 | 0.7065 | 0.6053 | -0.0017 | +0.0020 |
+| `deployed_control` | 0.5723 | 0.7062 | 0.6007 | — | — |
+| `bridge_w50` | 0.5696 | 0.7050 | 0.6040 | -0.0026 | +0.0005 |
+| `bridge_w40` | 0.5707 | 0.7055 | 0.6041 | -0.0016 | +0.0014 |
 
 ## Readiness ladder
 
