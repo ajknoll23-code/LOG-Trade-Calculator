@@ -51,10 +51,12 @@ def main():
         ids={r["roster_id"] for r in rosters}
         owners={u["user_id"]:u for u in users}
         require(len(rosters)==len(ids)==12,"Invalid rosters")
-        require(all(r.get("owner_id") in owners for r in rosters),"Unmapped owner")
-        require(len({r["owner_id"] for r in rosters})==12,"Duplicate owner")
+        if y==year:
+            require(all(r.get("owner_id") in owners for r in rosters),f"Unmapped current owner in {y}")
+        if y==year:
+            require(len({r["owner_id"] for r in rosters})==12,"Duplicate current owner")
         byid={r["roster_id"]:r for r in rosters}
-        names={i:owners[r["owner_id"]].get("metadata",{}).get("team_name") or owners[r["owner_id"]].get("display_name") for i,r in byid.items()}
+        names={i:owners.get(r.get("owner_id"),{}).get("metadata",{}).get("team_name") or owners.get(r.get("owner_id"),{}).get("display_name") for i,r in byid.items()}
         end=int(league["settings"].get("playoff_week_start",15))-1
         require(1<=end<=18,"Invalid regular season boundary")
         last=min(week-1,end) if y==year else end
@@ -64,7 +66,7 @@ def main():
             grouped=pairs(rows,ids)
             median=statistics.median(score(r) for r in rows)
             for a,b in grouped:
-                game={"season":y,"week":w,"owners":[byid[a["roster_id"]]["owner_id"],byid[b["roster_id"]]["owner_id"]],"roster_ids":[a["roster_id"],b["roster_id"]],"scores":[score(a),score(b)],"median":median,"rows":[a,b]}
+                game={"season":y,"week":w,"owners":[byid[a["roster_id"]].get("owner_id"),byid[b["roster_id"]].get("owner_id")],"roster_ids":[a["roster_id"],b["roster_id"]],"scores":[score(a),score(b)],"median":median,"rows":[a,b]}
                 games.append(game); history.append(game)
         seasons[y]={"league":league,"rosters":rosters,"users":users,"names":names,"games":games}
         if y==year:
@@ -91,13 +93,13 @@ def main():
         ia,ib=a["roster_id"],b["roster_id"]; oa,ob=byid[ia]["owner_id"],byid[ib]["owner_id"]
         series=[0,0,0]; meetings=[]
         for g in history:
-            if set(g["owners"])!={oa,ob}: continue
+            if None in g["owners"] or set(g["owners"])!={oa,ob}: continue
             j=g["owners"].index(oa); p,q=g["scores"][j],g["scores"][1-j]
             series[0 if p>q else 1 if p<q else 2]+=1
             meetings.append({"season":g["season"],"week":g["week"],"scores":[p,q]})
         matchups.append({"teams":[s["names"][ia],s["names"][ib]],"roster_ids":[ia,ib],"lineups":[a,b],"historical_regular_season_wlt":series,"meetings":meetings,"projection":None})
     owned=sorted({str(p) for r in rosters for key in ("players","reserve","taxi") for p in (r.get(key) or [])})
-    payload={"schema_version":1,"generated_at":datetime.now(timezone.utc).isoformat(),"season":year,"week":week,"sources":sources,"standings":standings,"matchups":matchups,"transactions":transactions,"owned_player_ids":owned,"rosters":rosters,"users":s["users"],"league":s["league"],"previous_results":s["games"],"historical_identity_method":"Sleeper owner ID, regular season only; ownership changes not linked","limitations":["Consensus projections, ranked free agents, NFL news, and award calculations not integrated; do not infer them.","Historical regular season only; prior playoff games excluded.","Scores for prior weeks assumed completed based on NFL week; stat corrections may follow."],"core_validation":"passed","publication_ready":False}
+    payload={"schema_version":1,"generated_at":datetime.now(timezone.utc).isoformat(),"season":year,"week":week,"sources":sources,"standings":standings,"matchups":matchups,"transactions":transactions,"owned_player_ids":owned,"rosters":rosters,"users":s["users"],"league":s["league"],"previous_results":s["games"],"historical_identity_method":"Sleeper owner ID at snapshot, regular season only; ownership changes not linked; missing owners excluded from series", "historical_unmapped_rosters":{str(y):[r["roster_id"] for r in v["rosters"] if r.get("owner_id") not in {u["user_id"] for u in v["users"]}] for y,v in seasons.items()},"limitations":["Consensus projections, ranked free agents, NFL news, and award calculations not integrated; do not infer them.","Historical regular season only; prior playoff games excluded.","Scores for prior weeks assumed completed based on NFL week; stat corrections may follow."],"core_validation":"passed","publication_ready":False}
     (OUT/"snapshot.json").write_text(json.dumps(payload,indent=2,allow_nan=False))
     print(f"Validated {len(matchups)} matchups for {year} week {week}")
 try:
