@@ -1,0 +1,107 @@
+"""Read-only Sleeper snapshot; no valuation or publication mutations."""
+import json, time, statistics, math
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.request import urlopen, Request
+from collections import defaultdict
+
+IDS = {2024:"1050962800828358656",2025:"1203490193437360128",2026:"1326679131051532288"}
+BASE = "https://api.sleeper.app/v1/"
+OUT = Path("newsletter-output")
+OUT.mkdir(exist_ok=True)
+sources = {}
+def get(path):
+    for attempt in range(3):
+        try:
+            with urlopen(Request(BASE+path, headers={"User-Agent":"LOG-newsletter/1.0"}), timeout=30) as response:
+                data=json.load(response)
+            if data is None: raise ValueError("null response")
+            sources[path]=datetime.now(timezone.utc).isoformat()
+            return data
+        except Exception:
+            if attempt==2: raise
+            time.sleep(2**attempt)
+def require(ok, message):
+    if not ok: raise ValueError(message)
+def pairs(rows, ids):
+    groups=defaultdict(list)
+    require(isinstance(rows,list) and len(rows)==12, "Expected 12 matchup rows")
+    require({r["roster_id"] for r in rows}==ids, "Roster coverage mismatch")
+    for r in rows:
+        require(r.get("matchup_id") is not None,"Missing matchup ID")
+        groups[r["matchup_id"]].append(r)
+    require(len(groups)==6 and all(len(g)==2 for g in groups.values()),"Expected six pairs")
+    return list(groups.values())
+def score(r):
+    p=r.get("points")
+    require(isinstance(p,(int,float)) and math.isfinite(p),"Missing score")
+    return p
+def main():
+    state=get("state/nfl")
+    year=int(state["season"]); week=int(state["week"])
+    require(year in IDS and state.get("season_type")=="regular","Unsupported season")
+    require(1<=week<=18,"Invalid week")
+    seasons={}; history=[]; transactions=[]
+    for y,lid in IDS.items():
+        if y>year: continue
+        prefix="league/"+lid
+        league=get(prefix)
+        require(int(league["season"])==y and league["total_rosters"]==12,"League mismatch")
+        rosters=get(prefix+"/rosters"); users=get(prefix+"/users")
+        ids={r["roster_id"] for r in rosters}
+        owners={u["user_id"]:u for u in users}
+        require(len(rosters)==len(ids)==12,"Invalid rosters")
+        require(all(r.get("owner_id") in owners for r in rosters),"Unmapped owner")
+        require(len({r["owner_id"] for r in rosters})==12,"Duplicate owner")
+        byid={r["roster_id"]:r for r in rosters}
+        names={i:owners[r["owner_id"]].get("metadata",{}).get("team_name") or owners[r["owner_id"]].get("display_name") for i,r in byid.items()}
+        end=int(league["settings"].get("playoff_week_start",15))-1
+        require(1<=end<=18,"Invalid regular season boundary")
+        last=min(week-1,end) if y==year else end
+        games=[]
+        for w in range(1,last+1):
+            rows=get(prefix+"/matchups/"+str(w))
+            grouped=pairs(rows,ids)
+            median=statistics.median(score(r) for r in rows)
+            for a,b in grouped:
+                game={"season":y,"week":w,"owners":[byid[a["roster_id"]]["owner_id"],byid[b["roster_id"]]["owner_id"]],"roster_ids":[a["roster_id"],b["roster_id"]],"scores":[score(a),score(b)],"median":median,"rows":[a,b]}
+                games.append(game); history.append(game)
+        seasons[y]={"league":league,"rosters":rosters,"users":users,"names":names,"games":games}
+        if y==year:
+            current=pairs(get(prefix+"/matchups/"+str(week)),ids)
+            for w in range(max(1,week-2),week+1):
+                tx=get(prefix+"/transactions/"+str(w))
+                require(isinstance(tx,list),"Invalid transactions")
+                transactions.extend(t for t in tx if t.get("status")=="complete")
+    s=seasons[year]; rosters=s["rosters"]; byid={r["roster_id"]:r for r in rosters}
+    standings=[]
+    for r in rosters:
+        i=r["roster_id"]; settings=r["settings"]; form=[]; h=[0,0,0]; m=[0,0,0]
+        for g in s["games"]:
+            if i not in g["roster_ids"]: continue
+            j=g["roster_ids"].index(i); p=g["scores"][j]; q=g["scores"][1-j]
+            h[0 if p>q else 1 if p<q else 2]+=1
+            med=g["median"]; m[0 if p>med else 1 if p<med else 2]+=1
+            form.append({"week":g["week"],"points":p,"opponent_points":q})
+        def decimal(key):
+            return settings[key]+settings.get(key+"_decimal",0)/100 if key in settings else None
+        standings.append({"roster_id":i,"team":s["names"][i],"sleeper_record":{k:settings.get(k) for k in ("wins","losses","ties")},"h2h_wlt":h,"median_wlt":m,"points_for":decimal("fpts"),"max_points_for":decimal("ppts"),"last_three":form[-3:]})
+    matchups=[]
+    for a,b in current:
+        ia,ib=a["roster_id"],b["roster_id"]; oa,ob=byid[ia]["owner_id"],byid[ib]["owner_id"]
+        series=[0,0,0]; meetings=[]
+        for g in history:
+            if set(g["owners"])!={oa,ob}: continue
+            j=g["owners"].index(oa); p,q=g["scores"][j],g["scores"][1-j]
+            series[0 if p>q else 1 if p<q else 2]+=1
+            meetings.append({"season":g["season"],"week":g["week"],"scores":[p,q]})
+        matchups.append({"teams":[s["names"][ia],s["names"][ib]],"roster_ids":[ia,ib],"lineups":[a,b],"historical_regular_season_wlt":series,"meetings":meetings,"projection":None})
+    owned=sorted({str(p) for r in rosters for key in ("players","reserve","taxi") for p in (r.get(key) or [])})
+    payload={"schema_version":1,"generated_at":datetime.now(timezone.utc).isoformat(),"season":year,"week":week,"sources":sources,"standings":standings,"matchups":matchups,"transactions":transactions,"owned_player_ids":owned,"rosters":rosters,"users":s["users"],"league":s["league"],"previous_results":s["games"],"historical_identity_method":"Sleeper owner ID, regular season only; ownership changes not linked","limitations":["Consensus projections, ranked free agents, NFL news, and award calculations not integrated; do not infer them.","Historical regular season only; prior playoff games excluded.","Scores for prior weeks assumed completed based on NFL week; stat corrections may follow."],"core_validation":"passed","publication_ready":False}
+    (OUT/"snapshot.json").write_text(json.dumps(payload,indent=2,allow_nan=False))
+    print(f"Validated {len(matchups)} matchups for {year} week {week}")
+try:
+    main()
+except Exception as exc:
+    (OUT/"validation-error.json").write_text(json.dumps({"error":str(exc),"sources":sources,"publication_ready":False},indent=2))
+    raise
