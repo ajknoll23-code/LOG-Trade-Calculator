@@ -41,7 +41,7 @@
 | Apex Predators | 100.0% | 17/17 | 0 |
 | Toddy2times | 100.0% | 17/17 | 0 |
 | Moose Knuckles | 100.0% | 17/17 | 0 |
-| <respectable team name> | 97.2% | 17/17 | 0 |
+| <respectable team name> | 97.1% | 17/17 | 0 |
 | Serious Gourmet Shit | 100.0% | 17/17 | 0 |
 
 ## Identity / provenance
