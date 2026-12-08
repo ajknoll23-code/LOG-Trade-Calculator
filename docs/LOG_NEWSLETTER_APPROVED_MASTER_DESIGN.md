@@ -24,14 +24,17 @@ Validate actual team names, six pairings, 12 unique teams, dynamic week, scores,
 
 **Implementation notice:** Saving this contract does not automatically rewire older NL47/NL62 or other GitHub rendering workflows. Those must be adapted and regression-tested for *both editions* before an automated run is claimed to use the new master template.
 
-## Mandatory Aftermath cover features (owner approved Dec 8, 2026)
-Page 1 of every automatically generated Aftermath MUST include these four visibly labeled sections:
+## Mandatory Aftermath cover (revised Dec 8, 2026)
 
-- **SEASON OVERVIEW:** current combined head-to-head plus median record, league leader, close contender, source-backed season perspective
-- **WEEKLY OVERVIEW:** the week's verified top team, closest real matchup when a paired game exists, and weekly median
-- **START OF THE WEEK:** the verified starting player with the strongest unexpectedly high points versus documented recent starting form
-- **MISTAKE OF THE WEEK:** the verified starting player with the greatest points disappointment versus documented recent starting form (a statistical performance label, not an invented managerial error)
+The owner-approved Week 13 navy-and-coral layout and 75% roasting / 15% opinions / 10% verified stats remain mandatory. **Do not include the former "THIS WEEK'S SIX RECEIPTS" cover grid.**
 
-The current automated selection uses each player's actual point difference from the mean of the last up to three verifiable starts in the prior five weeks, requiring at least two such starts. Start requires 20+ actual points and an 8+ point improvement; Mistake requires a 12+ recent average and an 8+ point shortfall. Display the chosen player's name, team, actual points, recent-start average and signed difference. **Never describe this proxy as a saved pregame projection** or claim that others expected a particular outcome. If the evidence/thresholds are inadequate, keep the corresponding card visible and say no verified qualifier rather than inventing a selection.
+Each Tuesday Aftermath cover must use that space for a stronger and more informative Season Overview and Weekly Overview, followed by two player-award cards:
 
-For each issue the automated GitHub workflow must verify all four headings are present on the first PDF page and that award selections are included in QA, supported by exact Sleeper starters[] and players_points. Fail closed if these checks, the six-story originality check, starter verification, PDF pagination, or private-release protections fail. Keep the approved Week 13 navy/coral layout and 75/15/10 roast-first style.
+- **SEASON OVERVIEW:** Five verified data points: standings leader and gap to second, second- and third-place chasers, leader's combined H2H/median record split, season points-for leader and gap to runner-up, and last-place record/points.
+- **WEEKLY OVERVIEW:** Six verified data points: weekly highest-scoring team and runner-up, closest paired matchup, biggest paired margin, league median with above/below counts, H2H winners who also won/lost median, and weekly team offense/IDP scoring leaders.
+- **START OF THE WEEK:** Verified starter with the biggest meaningful positive deviation from recent starts (actual score at least 20 and improvement at least 8).
+- **DISAPPOINTMENT OF THE WEEK:** Verified starter with a meaningful negative deviation (recent average at least 12 and drop of at least 8), **not "Mistake of the Week."** This is not an accusation that the manager made an incorrect starting decision.
+
+Both player awards use actual points minus the mean of up to three prior verifiable starts within five weeks (minimum two starts). Never call those pregame projections. **Injury fairness:** Exclude known in-game injuries, including Carson Schwesinger's confirmed Week 13 2026 tibia/fibula fractures, and players with current injury-status flags from Sleeper. Report the exclusions in the QA manifest. Absence of an injury flag does not conclusively establish health; never blame managers for in-game injuries. If no justified candidate remains, show no verified qualifier.
+
+Every scheduled build must independently verify the 5+6 overview rows, the four renamed cover headings, the absence of the retired receipts grid, injury-aware player evidence, six original matchup articles, 11-page PDF integrity and private-only delivery. Fail rather than silently omit a required fact. Playoff unpaired results must be identified honestly and never presented as head-to-head wins.
