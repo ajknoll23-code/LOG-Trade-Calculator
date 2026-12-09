@@ -10,9 +10,9 @@ Status: **`STABILITY_REVIEW_ELIGIBLE`**
 - Frozen candidate SHA256: `714e16500e36b45a302e8160a4c37c87a89297d6b4b3a2d9e80b654e43f0e611`
 - Frozen at: **2026-09-03T21:46:45.440775Z**
 - First eligible future week: **1**
-- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**
+- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**
 - Eligible opportunity cohort: **426**
-- Players with active game in current window: **409**
+- Players with active game in current window: **410**
 
 ## Prospective metrics
 
@@ -20,9 +20,9 @@ Primary target: **Frozen Fundamental Value vs cumulative future fantasy points**
 
 | Variant | Total Spearman | Total pairwise | Active-PPG Spearman | Δ total Spearman vs control | Mean pos Δ total Spearman |
 |---|---:|---:|---:|---:|---:|
-| `deployed_control` | 0.5723 | 0.7062 | 0.6007 | — | — |
-| `bridge_w50` | 0.5696 | 0.7050 | 0.6040 | -0.0026 | +0.0005 |
-| `bridge_w40` | 0.5707 | 0.7055 | 0.6041 | -0.0016 | +0.0014 |
+| `deployed_control` | 0.5673 | 0.7043 | 0.5974 | — | — |
+| `bridge_w50` | 0.5650 | 0.7030 | 0.6016 | -0.0023 | +0.0014 |
+| `bridge_w40` | 0.5660 | 0.7035 | 0.6015 | -0.0013 | +0.0022 |
 
 ## Readiness ladder
 
