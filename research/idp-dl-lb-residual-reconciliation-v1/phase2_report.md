@@ -4,18 +4,18 @@
 
 - First eligible future week: **4**
 - Pre-discovery weeks excluded forever: **1, 2, 3**
-- Completed eligible prefix: **[4, 5, 6, 7, 8, 9, 10, 11, 12]**
-- Eligible completed-week count: **9**
+- Completed eligible prefix: **[4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**
+- Eligible completed-week count: **10**
 - Production changed: **No**
 - Deployment authorized: **No**
 
 Calibration review is now eligible, but deployment still requires a separate preregistered decision study.
 
-## weeks_4_to_12_cumulative
+## weeks_4_to_13_cumulative
 
-- C0 − control Spearman: **0.02105263157894738**
-- C0 − control pairwise accuracy: **0.010526315789473606**
-- MAE improvement (control − C0): **0.008764026830523436**
+- C0 − control Spearman: **0.018045112781954892**
+- C0 − control pairwise accuracy: **0.010526315789473717**
+- MAE improvement (control − C0): **0.009597849587821283**
 
 ## weeks_4_to_7
 
