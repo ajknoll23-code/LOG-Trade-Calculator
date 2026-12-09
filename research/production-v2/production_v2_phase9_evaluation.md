@@ -7,7 +7,7 @@
 - Production files mutated: **0**
 - Deployment authorized: **No**
 - Frozen candidate matrix: **120 V2 variants + deployed control**
-- Completed consecutive weeks: **12**
+- Completed consecutive weeks: **13**
 
 ## Frozen protocol
 
@@ -27,9 +27,9 @@
 
 ## Completed outcome state
 
-- Outcome refresh: `2026-12-02T13:00:04.948690Z`
-- Completed weeks recognized: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**
-- Consecutive prefix used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**
+- Outcome refresh: `2026-12-09T06:35:19.137119Z`
+- Completed weeks recognized: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**
+- Consecutive prefix used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**
 
 ## weeks_1_to_4
 
@@ -100,16 +100,16 @@ Phase-8 monitoring reference rank: **78 / 121**
 
 | Rank | Variant | FP wt | History wt | Ranks | Floor | Primary Spearman | Δ vs deployed | Pairwise |
 |---:|---|---:|---:|---|---:|---:|---:|---:|
-| 1 | `fp_0.00__history_0.25__documented__floor_0.10` | 0% | 25% | documented | 0.10 | 0.52175 | 0.029744 | 0.687226 |
-| 2 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.521454 | 0.029448 | 0.687907 |
-| 3 | `fp_0.00__history_0.25__documented__floor_0.05` | 0% | 25% | documented | 0.05 | 0.52136 | 0.029354 | 0.68675 |
-| 4 | `fp_0.00__history_0.25__documented__floor_0.20` | 0% | 25% | documented | 0.20 | 0.520156 | 0.02815 | 0.688741 |
-| 5 | `fp_0.25__history_0.25__documented__floor_0.10` | 25% | 25% | documented | 0.10 | 0.518625 | 0.026619 | 0.685917 |
-| 6 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.518526 | 0.02652 | 0.686766 |
-| 7 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.518377 | 0.026371 | 0.686643 |
-| 8 | `fp_0.25__history_0.25__documented__floor_0.05` | 25% | 25% | documented | 0.05 | 0.518132 | 0.026126 | 0.685412 |
-| 9 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.518012 | 0.026006 | 0.685775 |
-| 10 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.51795 | 0.025944 | 0.68528 |
+| 1 | `fp_0.00__history_0.25__documented__floor_0.10` | 0% | 25% | documented | 0.10 | 0.522015 | 0.029709 | 0.687295 |
+| 2 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.521719 | 0.029413 | 0.687976 |
+| 3 | `fp_0.00__history_0.25__documented__floor_0.05` | 0% | 25% | documented | 0.05 | 0.521626 | 0.02932 | 0.686819 |
+| 4 | `fp_0.00__history_0.25__documented__floor_0.20` | 0% | 25% | documented | 0.20 | 0.52042 | 0.028114 | 0.688811 |
+| 5 | `fp_0.25__history_0.25__documented__floor_0.10` | 25% | 25% | documented | 0.10 | 0.518888 | 0.026582 | 0.686006 |
+| 6 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.518806 | 0.0265 | 0.686875 |
+| 7 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.51864 | 0.026334 | 0.686732 |
+| 8 | `fp_0.25__history_0.25__documented__floor_0.05` | 25% | 25% | documented | 0.05 | 0.518397 | 0.026091 | 0.685501 |
+| 9 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.518292 | 0.025986 | 0.685884 |
+| 10 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.518231 | 0.025925 | 0.685388 |
 
 ## weeks_1_to_12
 
@@ -120,16 +120,36 @@ Phase-8 monitoring reference rank: **64 / 121**
 
 | Rank | Variant | FP wt | History wt | Ranks | Floor | Primary Spearman | Δ vs deployed | Pairwise |
 |---:|---|---:|---:|---|---:|---:|---:|---:|
-| 1 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.648135 | 0.032147 | 0.737211 |
-| 2 | `fp_0.75__history_0.25__documented__floor_0.20` | 75% | 25% | documented | 0.20 | 0.64758 | 0.031592 | 0.738466 |
-| 3 | `fp_0.25__history_0.25__documented__floor_0.20` | 25% | 25% | documented | 0.20 | 0.647493 | 0.031505 | 0.738328 |
-| 4 | `fp_0.00__history_0.25__documented__floor_0.20` | 0% | 25% | documented | 0.20 | 0.647013 | 0.031025 | 0.738149 |
-| 5 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.647005 | 0.031017 | 0.736101 |
-| 6 | `fp_0.75__history_0.25__evidence_hybrid__floor_0.15` | 75% | 25% | evidence_hybrid | 0.15 | 0.646943 | 0.030955 | 0.737687 |
-| 7 | `fp_0.00__history_0.25__documented__floor_0.10` | 0% | 25% | documented | 0.10 | 0.646452 | 0.030464 | 0.734947 |
-| 8 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.646447 | 0.030459 | 0.736236 |
-| 9 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.646292 | 0.030304 | 0.735272 |
-| 10 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.646281 | 0.030293 | 0.734712 |
+| 1 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.648314 | 0.032142 | 0.737265 |
+| 2 | `fp_0.75__history_0.25__documented__floor_0.20` | 75% | 25% | documented | 0.20 | 0.647757 | 0.031585 | 0.73852 |
+| 3 | `fp_0.25__history_0.25__documented__floor_0.20` | 25% | 25% | documented | 0.20 | 0.647667 | 0.031495 | 0.738382 |
+| 4 | `fp_0.00__history_0.25__documented__floor_0.20` | 0% | 25% | documented | 0.20 | 0.64719 | 0.031018 | 0.738204 |
+| 5 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.647183 | 0.031011 | 0.736155 |
+| 6 | `fp_0.75__history_0.25__evidence_hybrid__floor_0.15` | 75% | 25% | evidence_hybrid | 0.15 | 0.647126 | 0.030954 | 0.737741 |
+| 7 | `fp_0.00__history_0.25__documented__floor_0.10` | 0% | 25% | documented | 0.10 | 0.646629 | 0.030457 | 0.735001 |
+| 8 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.646623 | 0.030451 | 0.73629 |
+| 9 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.646471 | 0.030299 | 0.735326 |
+| 10 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.64646 | 0.030288 | 0.734766 |
+
+## weeks_1_to_13
+
+Weeks: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**  
+Active normal-candidate players: **503**  
+Deployed control rank: **104 / 121**  
+Phase-8 monitoring reference rank: **67 / 121**
+
+| Rank | Variant | FP wt | History wt | Ranks | Floor | Primary Spearman | Δ vs deployed | Pairwise |
+|---:|---|---:|---:|---|---:|---:|---:|---:|
+| 1 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.634754 | 0.027242 | 0.731797 |
+| 2 | `fp_0.75__history_0.25__documented__floor_0.20` | 75% | 25% | documented | 0.20 | 0.634444 | 0.026932 | 0.733173 |
+| 3 | `fp_0.25__history_0.25__documented__floor_0.20` | 25% | 25% | documented | 0.20 | 0.633536 | 0.026024 | 0.732927 |
+| 4 | `fp_0.75__history_0.25__evidence_hybrid__floor_0.15` | 75% | 25% | evidence_hybrid | 0.15 | 0.633259 | 0.025747 | 0.732238 |
+| 5 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.633214 | 0.025702 | 0.730412 |
+| 6 | `fp_0.00__history_0.25__documented__floor_0.20` | 0% | 25% | documented | 0.20 | 0.632907 | 0.025395 | 0.732444 |
+| 7 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.632773 | 0.025261 | 0.730803 |
+| 8 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.632682 | 0.02517 | 0.729248 |
+| 9 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.632658 | 0.025146 | 0.729712 |
+| 10 | `fp_0.00__history_0.25__documented__floor_0.10` | 0% | 25% | documented | 0.10 | 0.632421 | 0.024909 | 0.729276 |
 
 ## Stability
 
