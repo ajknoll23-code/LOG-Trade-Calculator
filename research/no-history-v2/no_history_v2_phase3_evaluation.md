@@ -10,7 +10,7 @@ Status: **`STABILITY_REVIEW_ELIGIBLE`**
 - Frozen candidate SHA256: `e720f1e26c1dd137f9b3d14110cd2fe1a28843a012d5b01f2d185291398a70c6`
 - Frozen at: **2026-09-03T18:50:10.024333Z**
 - First eligible future week: **1**
-- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**
+- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**
 - Eligible preseason cohort: **95**
 - Players with an active game in current window: **83**
 
@@ -20,18 +20,18 @@ Primary target: **Fundamental Value vs cumulative future fantasy points**.
 
 | Prior weight | Total-points Spearman | Active-PPG FV Spearman | Active-PPG PM Spearman | Total-points pairwise |
 |---:|---:|---:|---:|---:|
-| 0.00 | 0.6020 | 0.5889 | 0.6179 | 0.7222 |
-| 0.15 | 0.5940 | 0.6089 | 0.6304 | 0.7170 |
-| 0.30 | 0.5782 | 0.6332 | 0.6452 | 0.7106 |
-| 0.45 | 0.5466 | 0.6329 | 0.6481 | 0.6961 |
+| 0.00 | 0.5772 | 0.5677 | 0.6090 | 0.7101 |
+| 0.15 | 0.5695 | 0.5879 | 0.6218 | 0.7053 |
+| 0.30 | 0.5541 | 0.6139 | 0.6384 | 0.6994 |
+| 0.45 | 0.5250 | 0.6157 | 0.6424 | 0.6868 |
 
 ## Difference vs frozen 0% prospect-prior control
 
 | Prior weight | Δ total-points Spearman | Δ active-PPG FV Spearman | Δ active-PPG PM Spearman | Δ total-points pairwise |
 |---:|---:|---:|---:|---:|
-| 0.15 | -0.0080 | +0.0200 | +0.0125 | -0.0052 |
-| 0.30 | -0.0238 | +0.0443 | +0.0272 | -0.0116 |
-| 0.45 | -0.0554 | +0.0440 | +0.0302 | -0.0262 |
+| 0.15 | -0.0077 | +0.0203 | +0.0128 | -0.0048 |
+| 0.30 | -0.0231 | +0.0462 | +0.0294 | -0.0106 |
+| 0.45 | -0.0523 | +0.0480 | +0.0334 | -0.0233 |
 
 ## Readiness ladder
 
