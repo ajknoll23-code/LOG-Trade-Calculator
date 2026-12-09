@@ -10,10 +10,10 @@ Status: **`STABILITY_REVIEW_ELIGIBLE`**
 - Frozen candidate SHA256: `ab24d5d1a1483ada04c6ce44154dc58bba6b1ba16c520fbeaf71e199851297e6`
 - Frozen at: **2026-09-05T22:16:28.841347Z**
 - First eligible future week: **1**
-- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**
+- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**
 - Full frozen candidate universe: **518**
 - Primary real-history cohort: **426**
-- Primary players with an active game: **416**
+- Primary players with an active game: **417**
 
 ## Frozen replacement-rank families
 
@@ -34,22 +34,22 @@ The future replacement point is derived from the realized future data itself via
 
 | Family | Pos-balanced MAE | Pos-balanced RMSE | Pooled MAE | Δ MAE vs control | Positions available |
 |---|---:|---:|---:|---:|---:|
-| `legacy_control` | 0.3151 | 0.3941 | 0.3118 | — | 7 |
-| `prior_limited_evidence` | 0.2959 | 0.3713 | 0.2887 | -0.0192 | 7 |
-| `stable_positions_only` | 0.2834 | 0.3573 | 0.2737 | -0.0317 | 7 |
-| `full_phase2_leaders` | 0.2704 | 0.3478 | 0.2635 | -0.0447 | 7 |
+| `legacy_control` | 0.3231 | 0.4063 | 0.3144 | — | 7 |
+| `prior_limited_evidence` | 0.3054 | 0.3845 | 0.2928 | -0.0178 | 7 |
+| `stable_positions_only` | 0.2944 | 0.3721 | 0.2794 | -0.0288 | 7 |
+| `full_phase2_leaders` | 0.2811 | 0.3639 | 0.2689 | -0.0420 | 7 |
 
 ## Future-only replacement structure
 
 | Pos | Future split rank | Replacement player | Active PPG at split |
 |---|---:|---|---:|
-| QB | 32 | baker mayfield | 11.6725 |
-| RB | 17 | ashton jeanty | 16.4750 |
-| WR | 19 | tetairoa mcmillan | 12.4818 |
-| TE | 18 | colston loveland | 6.7455 |
-| DL | 10 | tj watt | 12.5455 |
-| LB | 29 | quincy williams | 12.8182 |
-| DB | 29 | xavier watts | 9.0000 |
+| QB | 33 | marcus mariota | 11.3400 |
+| RB | 17 | kyren williams | 16.1917 |
+| WR | 21 | mike evans | 12.4111 |
+| TE | 20 | kyle pitts | 6.1292 |
+| DL | 13 | aidan hutchinson | 11.6944 |
+| LB | 29 | eric wilson | 12.7500 |
+| DB | 30 | kevin byard | 8.9375 |
 
 ## Secondary availability-inclusive metric
 
@@ -57,10 +57,10 @@ The same candidate-independent future-relative-production test using cumulative 
 
 | Family | Pos-balanced MAE | Δ MAE vs control | Pooled MAE |
 |---|---:|---:|---:|
-| `legacy_control` | 0.3519 | — | 0.3517 |
-| `prior_limited_evidence` | 0.3370 | -0.0150 | 0.3330 |
-| `stable_positions_only` | 0.3277 | -0.0243 | 0.3214 |
-| `full_phase2_leaders` | 0.3297 | -0.0223 | 0.3217 |
+| `legacy_control` | 0.3653 | — | 0.3636 |
+| `prior_limited_evidence` | 0.3480 | -0.0173 | 0.3420 |
+| `stable_positions_only` | 0.3349 | -0.0303 | 0.3261 |
+| `full_phase2_leaders` | 0.3376 | -0.0276 | 0.3265 |
 
 ## Readiness ladder
 
