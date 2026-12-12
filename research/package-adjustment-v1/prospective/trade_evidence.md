@@ -2,7 +2,7 @@
 
 **Status: RESEARCH ONLY — no production consumer changed.**
 
-- Captured evidence snapshots: `100`
+- Captured evidence snapshots: `101`
 - Current-league completed trades logged: `26`
 - Numerically eligible trades: `9`
 - Excluded trades: `17`
