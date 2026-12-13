@@ -27,7 +27,7 @@
 ## Exclusions
 
 - `one_or_more_assets_unresolved`: 2
-- `pick_or_nonplayer_asset_present`: 9
+- `pick_or_nonplayer_asset_present`: 10
 - `trade_not_strictly_after_candidate_freeze`: 15
 
 ## Production status

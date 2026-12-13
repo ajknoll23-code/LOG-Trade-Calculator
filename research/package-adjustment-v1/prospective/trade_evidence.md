@@ -2,9 +2,9 @@
 
 **Status: RESEARCH ONLY — no production consumer changed.**
 
-- Captured evidence snapshots: `101`
-- Current-league completed trades logged: `26`
-- Numerically eligible trades: `9`
+- Captured evidence snapshots: `102`
+- Current-league completed trades logged: `27`
+- Numerically eligible trades: `10`
 - Excluded trades: `17`
 
 A trade is numerically eligible only when a stored evidence snapshot predates the Sleeper transaction timestamp. Current or post-trade values are never substituted.
