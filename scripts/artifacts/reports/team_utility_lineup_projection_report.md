@@ -24,7 +24,7 @@
 - Teams checked: **12**
 - Teams with all 17 legal slots fillable: **12 / 12**
 - Teams with a projection-complete non-K starting lineup: **12 / 12**
-- Active non-K roster projection coverage: **98.57%**
+- Active non-K roster projection coverage: **98.58%**
 - Selected non-K players needing fallback: **0**
 
 ## Team detail
@@ -41,7 +41,7 @@
 | Apex Predators | 97.2% | 17/17 | 0 |
 | Toddy2times | 100.0% | 17/17 | 0 |
 | Moose Knuckles | 100.0% | 17/17 | 0 |
-| <respectable team name> | 97.1% | 17/17 | 0 |
+| <respectable team name> | 97.2% | 17/17 | 0 |
 | Serious Gourmet Shit | 100.0% | 17/17 | 0 |
 
 ## Identity / provenance
