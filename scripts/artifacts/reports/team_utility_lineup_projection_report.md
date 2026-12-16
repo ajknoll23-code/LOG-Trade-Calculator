@@ -15,16 +15,16 @@
 
 ## Artifact coverage
 
-- Total projected players: **1586**
-- Position counts: **{"DB": 365, "DL": 358, "LB": 234, "QB": 85, "RB": 160, "TE": 148, "WR": 236}**
-- Source counts: **{"fantasypros_normalized_fallback": 70, "idp_v1_both": 513, "idp_v1_fp_only": 4, "idp_v1_no_new_data": 2, "idp_v1_sleeper_only": 438, "sleeper_league_scored": 559}**
+- Total projected players: **1602**
+- Position counts: **{"DB": 364, "DL": 362, "LB": 240, "QB": 85, "RB": 161, "TE": 150, "WR": 240}**
+- Source counts: **{"fantasypros_normalized_fallback": 69, "idp_v1_both": 513, "idp_v1_fp_only": 4, "idp_v1_no_new_data": 2, "idp_v1_sleeper_only": 447, "sleeper_league_scored": 567}**
 
 ## Current league validation
 
 - Teams checked: **12**
 - Teams with all 17 legal slots fillable: **12 / 12**
 - Teams with a projection-complete non-K starting lineup: **12 / 12**
-- Active non-K roster projection coverage: **98.81%**
+- Active non-K roster projection coverage: **99.05%**
 - Selected non-K players needing fallback: **0**
 
 ## Team detail
@@ -32,7 +32,7 @@
 | Team | Active non-K coverage | Legal starters | Missing projected starters |
 |---|---:|---:|---:|
 | Just Run Power | 100.0% | 17/17 | 0 |
-| Sunday Brunson  | 97.1% | 17/17 | 0 |
+| Sunday Brunson  | 100.0% | 17/17 | 0 |
 | Narroway Farms M714 | 100.0% | 17/17 | 0 |
 | Landry's Hat | 100.0% | 17/17 | 0 |
 | Pullham Bluecocks  | 97.2% | 17/17 | 0 |
