@@ -251,6 +251,10 @@ def validate_response_identity(data, expected_position):
                             f"claim to be for the position requested.")
 
 
+class ProjectionAccessTruncated(RuntimeError):
+    """The service reported a full count but returned its 10-player tier sample."""
+
+
 def fetch_position(position, api_key, is_idp):
     url = f"{BASE_URL}/nfl/{SEASON}/projections?position={position}&week=0"
     safe_print(f"Fetching {position}...")
@@ -281,10 +285,11 @@ def fetch_position(position, api_key, is_idp):
     # own player-count check, etc.). This was an inconsistency with that
     # established practice, not a deliberate choice -- fixed to match it.
     if str(declared) != str(actual):
-        raise RuntimeError(f"{position}: declared count ({declared}) does not match actual returned "
-                            f"({actual}) -- this is exactly the earlier free-tier truncation symptom. "
-                            f"Refusing to commit a partial response as if it were complete. Check API "
-                            f"access/tier status before re-running.")
+        message = (f"{position}: declared count ({declared}) does not match actual returned "
+                   f"({actual}). Refusing to use a partial response.")
+        if actual == 10 and str(declared).isdigit() and int(declared) > actual:
+            raise ProjectionAccessTruncated(message)
+        raise RuntimeError(message)
     if actual < MIN_EXPECTED_PLAYERS.get(position, 1):
         raise RuntimeError(f"{position}: only {actual} players returned, below the expected minimum "
                             f"({MIN_EXPECTED_PLAYERS.get(position)}) for a real full-population response. "
@@ -613,4 +618,16 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ProjectionAccessTruncated as error:
+        if "--preserve-on-tier-truncation" not in sys.argv or not all(
+            os.path.isfile(path) and os.path.getsize(path) > 0
+            for path in (RAW_OUT_PATH, NORMALIZED_OUT_PATH, REPORT_OUT_PATH)
+        ):
+            raise
+        message = f"FantasyPros refresh skipped: {error} Retained the last complete snapshot."
+        safe_print(f"::warning::{message}")
+        if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(summary, "a", encoding="utf-8") as output:
+                print(f"- {message}", file=output)
