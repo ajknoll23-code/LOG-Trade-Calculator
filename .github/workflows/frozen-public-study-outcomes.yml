@@ -1,0 +1,143 @@
+name: Frozen public study outcome collection
+on:
+  workflow_dispatch:
+    inputs:
+      through_week:
+        description: Minimum completed week required, or leave blank for the latest available
+        type: string
+        required: false
+  schedule:
+    - cron: '45 23 * * 2'
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/frozen-public-study-outcomes.yml
+
+permissions:
+  contents: write
+concurrency:
+  group: trade-desk-data-writes
+  cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check whether the final outcomes are already collected
+        id: status
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = schedule ]; then
+            python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          reports = [
+            Path("research") / name for name in (
+              "production-v2/production_v2_phase9_evaluation.json",
+              "position-weight-v2/position_weight_v2_phase5_evaluation.json",
+              "replacement-level-v2/replacement_level_v2_phase5_evaluation.json",
+              "age-curve-v2/age_curve_v2_phase5_evaluation.json",
+              "opportunity-v2/opportunity_v2_phase5_evaluation.json",
+              "no-history-v2/no_history_v2_phase3_evaluation.json",
+              "durability-v2/durability_v2_phase5_evaluation.json",
+            )
+          ]
+          if all(report.is_file() and 18 in (
+              (result := json.loads(report.read_text())).get("completed_outcome_weeks") or result.get("completed_weeks") or []
+          ) for report in reports):
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print("finished=true", file=output)
+          PY
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.status.outputs.finished != 'true'
+        with:
+          python-version: '3.11'
+      - name: Collect completed outcomes and preserve published historical rows
+        if: steps.status.outputs.finished != 'true'
+        env:
+          MINIMUM_WEEK: ${{ github.event_name == 'push' && '14' || inputs.through_week }}
+        run: |
+          set -euo pipefail
+          python -m pip install requests==2.32.5
+          python scripts/validation/capture_realized_outcomes.py --selftest
+          cp research/model-history/outcomes/2026.json "$RUNNER_TEMP/outcomes-before.json"
+          python scripts/validation/capture_realized_outcomes.py
+          PYTHONPATH=scripts/validation python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          from evaluate_model_history import completed_outcome_weeks, validate_outcomes
+
+          path = Path("research/model-history/outcomes/2026.json")
+          archived = json.loads((Path(os.environ["RUNNER_TEMP"]) / "outcomes-before.json").read_text())
+          fetched = json.loads(path.read_text())
+          validate_outcomes(fetched)
+          if fetched["scoring_source_sha256"] != archived["scoring_source_sha256"]:
+              raise ValueError("Registered scoring source changed")
+          if fetched["sleeper_state_at_refresh"]["season_start_date"] != archived["sleeper_state_at_refresh"]["season_start_date"]:
+              raise ValueError("Outcome season chronology changed")
+          all_completed = completed_outcome_weeks(fetched)
+          minimum = os.environ.get("MINIMUM_WEEK") or "1"
+          if not minimum.isdigit() or not 1 <= int(minimum) <= 18:
+              raise ValueError("through_week must be a week from 1 to 18")
+          if int(minimum) not in all_completed:
+              raise ValueError(f"Week {minimum} has no verified complete outcomes")
+          already_completed = set(completed_outcome_weeks(archived))
+          weeks = {str(week): archived["weeks"][str(week)] for week in sorted(already_completed)}
+          for week in all_completed:
+              weeks.setdefault(str(week), fetched["weeks"][str(week)])
+          if set(map(int, weeks)) == already_completed:
+              path.write_bytes((Path(os.environ["RUNNER_TEMP"]) / "outcomes-before.json").read_bytes())
+          else:
+              fetched["weeks"] = weeks
+              fetched["weeks_with_realized_data"] = sorted(map(int, weeks))
+              path.write_text(json.dumps(fetched, indent=2, sort_keys=True) + "\n")
+          print("Completed outcome weeks:", sorted(map(int, weeks)))
+          PY
+      - name: Run and verify the existing frozen public evaluators
+        if: steps.status.outputs.finished != 'true'
+        run: |
+          set -euo pipefail
+          evaluators=(
+            research/production-v2/production_v2_phase9
+            research/position-weight-v2/position_weight_v2_phase5
+            research/replacement-level-v2/replacement_level_v2_phase5
+            research/age-curve-v2/age_curve_v2_phase5
+            research/opportunity-v2/opportunity_v2_phase5
+            research/no-history-v2/no_history_v2_phase3
+            research/durability-v2/durability_v2_phase5
+          )
+          for evaluator in "${evaluators[@]}"; do
+            script="${evaluator}_prospective_evaluator.py"
+            python "$script" --selftest
+            python "$script" --write
+            python "$script" --check
+            git add "${evaluator}_evaluation.json" "${evaluator}_evaluation.md"
+          done
+          git add research/model-history/outcomes/2026.json
+          git diff --exit-code
+      - name: Publish research outputs
+        if: steps.status.outputs.finished != 'true'
+        run: |
+          set -euo pipefail
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Collect completed outcomes in the frozen public studies"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 2
+          done
+          exit 1
