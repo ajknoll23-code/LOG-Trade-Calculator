@@ -7,7 +7,7 @@
 - Production files mutated: **0**
 - Deployment authorized: **No**
 - Frozen candidate matrix: **120 V2 variants + deployed control**
-- Completed consecutive weeks: **13**
+- Completed consecutive weeks: **14**
 
 ## Frozen protocol
 
@@ -27,9 +27,9 @@
 
 ## Completed outcome state
 
-- Outcome refresh: `2026-12-09T06:35:19.137119Z`
-- Completed weeks recognized: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**
-- Consecutive prefix used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**
+- Outcome refresh: `2026-12-16T15:12:53.538205Z`
+- Completed weeks recognized: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]**
+- Consecutive prefix used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]**
 
 ## weeks_1_to_4
 
@@ -131,25 +131,25 @@ Phase-8 monitoring reference rank: **64 / 121**
 | 9 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.646471 | 0.030299 | 0.735326 |
 | 10 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.64646 | 0.030288 | 0.734766 |
 
-## weeks_1_to_13
+## weeks_1_to_14
 
-Weeks: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**  
-Active normal-candidate players: **503**  
-Deployed control rank: **104 / 121**  
-Phase-8 monitoring reference rank: **67 / 121**
+Weeks: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]**  
+Active normal-candidate players: **505**  
+Deployed control rank: **100 / 121**  
+Phase-8 monitoring reference rank: **68 / 121**
 
 | Rank | Variant | FP wt | History wt | Ranks | Floor | Primary Spearman | Δ vs deployed | Pairwise |
 |---:|---|---:|---:|---|---:|---:|---:|---:|
-| 1 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.634754 | 0.027242 | 0.731797 |
-| 2 | `fp_0.75__history_0.25__documented__floor_0.20` | 75% | 25% | documented | 0.20 | 0.634444 | 0.026932 | 0.733173 |
-| 3 | `fp_0.25__history_0.25__documented__floor_0.20` | 25% | 25% | documented | 0.20 | 0.633536 | 0.026024 | 0.732927 |
-| 4 | `fp_0.75__history_0.25__evidence_hybrid__floor_0.15` | 75% | 25% | evidence_hybrid | 0.15 | 0.633259 | 0.025747 | 0.732238 |
-| 5 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.633214 | 0.025702 | 0.730412 |
-| 6 | `fp_0.00__history_0.25__documented__floor_0.20` | 0% | 25% | documented | 0.20 | 0.632907 | 0.025395 | 0.732444 |
-| 7 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.632773 | 0.025261 | 0.730803 |
-| 8 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.632682 | 0.02517 | 0.729248 |
-| 9 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.632658 | 0.025146 | 0.729712 |
-| 10 | `fp_0.00__history_0.25__documented__floor_0.10` | 0% | 25% | documented | 0.10 | 0.632421 | 0.024909 | 0.729276 |
+| 1 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.637076 | 0.025853 | 0.732669 |
+| 2 | `fp_0.75__history_0.25__documented__floor_0.20` | 75% | 25% | documented | 0.20 | 0.636536 | 0.025313 | 0.733937 |
+| 3 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.635413 | 0.02419 | 0.730249 |
+| 4 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.635258 | 0.024035 | 0.730697 |
+| 5 | `fp_0.75__history_0.25__evidence_hybrid__floor_0.15` | 75% | 25% | evidence_hybrid | 0.15 | 0.635012 | 0.023789 | 0.732849 |
+| 6 | `fp_1.00__history_0.25__documented__floor_0.15` | 100% | 25% | documented | 0.15 | 0.634833 | 0.02361 | 0.731965 |
+| 7 | `fp_0.25__history_0.25__documented__floor_0.20` | 25% | 25% | documented | 0.20 | 0.634496 | 0.023273 | 0.73349 |
+| 8 | `fp_1.00__history_0.25__documented__floor_0.20` | 100% | 25% | documented | 0.20 | 0.634488 | 0.023265 | 0.732846 |
+| 9 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.634257 | 0.023034 | 0.730993 |
+| 10 | `fp_0.50__history_0.45__documented__floor_0.05` | 50% | 45% | documented | 0.05 | 0.634122 | 0.022899 | 0.729415 |
 
 ## Stability
 

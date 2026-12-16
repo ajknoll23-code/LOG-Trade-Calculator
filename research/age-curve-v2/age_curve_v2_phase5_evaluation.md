@@ -10,9 +10,9 @@ Status: **`STABILITY_REVIEW_ELIGIBLE`**
 - Frozen candidate SHA256: `56e19f61b9d804a8982a3abbe0b3876b425d0392611f48b4f41595be520a9d1b`
 - Frozen at: **2026-09-03T20:59:35.587961Z**
 - First eligible future week: **1**
-- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**
+- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]**
 - Eligible real-history cohort: **441**
-- Players with active game in current window: **424**
+- Players with active game in current window: **427**
 
 ## Prospective metrics
 
@@ -20,10 +20,10 @@ Primary target: **Frozen Fundamental Value vs cumulative future fantasy points**
 
 | Variant | Total Spearman | Total pairwise | Active-PPG Spearman | Δ total Spearman vs control | Mean pos Δ total Spearman |
 |---|---:|---:|---:|---:|---:|
-| `deployed_control` | 0.5728 | 0.7061 | 0.5984 | — | — |
-| `position_k25__w50__all_positions` | 0.5859 | 0.7108 | 0.6095 | +0.0131 | +0.0114 |
-| `position_k25__w50__qb_control` | 0.5813 | 0.7096 | 0.6067 | +0.0085 | +0.0098 |
-| `tier_k50__w25__all_positions` | 0.5755 | 0.7073 | 0.5994 | +0.0027 | +0.0060 |
+| `deployed_control` | 0.5762 | 0.7079 | 0.5979 | — | — |
+| `position_k25__w50__all_positions` | 0.5897 | 0.7128 | 0.6087 | +0.0135 | +0.0123 |
+| `position_k25__w50__qb_control` | 0.5855 | 0.7119 | 0.6065 | +0.0094 | +0.0112 |
+| `tier_k50__w25__all_positions` | 0.5793 | 0.7094 | 0.5989 | +0.0031 | +0.0081 |
 
 ## Readiness ladder
 

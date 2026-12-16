@@ -10,10 +10,10 @@ Status: **`STABILITY_REVIEW_ELIGIBLE`**
 - Frozen candidate SHA256: `ab24d5d1a1483ada04c6ce44154dc58bba6b1ba16c520fbeaf71e199851297e6`
 - Frozen at: **2026-09-05T22:16:28.841347Z**
 - First eligible future week: **1**
-- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]**
+- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]**
 - Full frozen candidate universe: **518**
 - Primary real-history cohort: **426**
-- Primary players with an active game: **417**
+- Primary players with an active game: **419**
 
 ## Frozen replacement-rank families
 
@@ -34,22 +34,22 @@ The future replacement point is derived from the realized future data itself via
 
 | Family | Pos-balanced MAE | Pos-balanced RMSE | Pooled MAE | Δ MAE vs control | Positions available |
 |---|---:|---:|---:|---:|---:|
-| `legacy_control` | 0.3231 | 0.4063 | 0.3144 | — | 7 |
-| `prior_limited_evidence` | 0.3054 | 0.3845 | 0.2928 | -0.0178 | 7 |
-| `stable_positions_only` | 0.2944 | 0.3721 | 0.2794 | -0.0288 | 7 |
-| `full_phase2_leaders` | 0.2811 | 0.3639 | 0.2689 | -0.0420 | 7 |
+| `legacy_control` | 0.3153 | 0.3955 | 0.3082 | — | 7 |
+| `prior_limited_evidence` | 0.3012 | 0.3780 | 0.2910 | -0.0141 | 7 |
+| `stable_positions_only` | 0.2896 | 0.3654 | 0.2771 | -0.0257 | 7 |
+| `full_phase2_leaders` | 0.2725 | 0.3520 | 0.2636 | -0.0428 | 7 |
 
 ## Future-only replacement structure
 
 | Pos | Future split rank | Replacement player | Active PPG at split |
 |---|---:|---|---:|
-| QB | 33 | marcus mariota | 11.3400 |
-| RB | 17 | kyren williams | 16.1917 |
-| WR | 21 | mike evans | 12.4111 |
-| TE | 20 | kyle pitts | 6.1292 |
-| DL | 13 | aidan hutchinson | 11.6944 |
-| LB | 29 | eric wilson | 12.7500 |
-| DB | 30 | kevin byard | 8.9375 |
+| QB | 34 | shedeur sanders | 10.8867 |
+| RB | 22 | rhamondre stevenson | 14.9231 |
+| WR | 21 | malik nabers | 12.2462 |
+| TE | 16 | colston loveland | 6.7455 |
+| DL | 14 | mike green | 11.3462 |
+| LB | 21 | devin lloyd | 13.6250 |
+| DB | 29 | tyson campbell | 9.2917 |
 
 ## Secondary availability-inclusive metric
 
@@ -57,10 +57,10 @@ The same candidate-independent future-relative-production test using cumulative 
 
 | Family | Pos-balanced MAE | Δ MAE vs control | Pooled MAE |
 |---|---:|---:|---:|
-| `legacy_control` | 0.3653 | — | 0.3636 |
-| `prior_limited_evidence` | 0.3480 | -0.0173 | 0.3420 |
-| `stable_positions_only` | 0.3349 | -0.0303 | 0.3261 |
-| `full_phase2_leaders` | 0.3376 | -0.0276 | 0.3265 |
+| `legacy_control` | 0.3561 | — | 0.3532 |
+| `prior_limited_evidence` | 0.3383 | -0.0178 | 0.3308 |
+| `stable_positions_only` | 0.3291 | -0.0270 | 0.3194 |
+| `full_phase2_leaders` | 0.3282 | -0.0279 | 0.3176 |
 
 ## Readiness ladder
 
