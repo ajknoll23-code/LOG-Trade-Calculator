@@ -18,7 +18,7 @@ const originalBasket=JSON.stringify([a,b]), verdict=JSON.stringify(tradeVerdictT
 assert.equal(a.quoteKind,'canonical');
 assert.equal(a.value,a0);
 assert.equal(b.value,b0);
-const rows=(callback)=>Object.fromEntries([[key,a0],[other,b0]].map(([k,v])=>[k,callback(v)]));
+const rows=(callback)=>Object.fromEntries([[key,a0],[other,b0]].map(([k,v])=>[k,{...callback(v),pos:PLAYER_DB[k].pos,sleeper_id:PACKAGE_UI_SLEEPER_IDS[k]}]));
 VALUE_UNCERTAINTY={
   range_semantics:'sensitivity_envelope_v1_not_probability_interval',
   players:rows(v=>({center_value:v,range_low:v-30,range_high:v+30,relative_half_width:.02}))
@@ -34,6 +34,24 @@ const evidence=(a)=>[
   marketValueForPlayer(a.name,a.value,a),
   fvVoteEstimateRow(a.name,a.value,a),
 ];
+assert(evidence(a).every(Boolean));
+for(const [doc,n] of [[VALUE_UNCERTAINTY,0],[MARKET_VALUE,1],[FV_VOTE_ESTIMATE,2]]){
+  const published=doc.players[key].pos;
+  doc.players[key].pos='QB';
+  assert.equal(evidence(a)[n],null,'matching FV cannot mask an unrelated position');
+  doc.players[key].pos=published;
+}
+const originalEvidenceId=VALUE_UNCERTAINTY.players[key].sleeper_id;
+VALUE_UNCERTAINTY.players[key].sleeper_id='99999999';
+assert.equal(evidence(a)[0],null,'matching FV and position cannot mask the wrong Sleeper ID');
+delete VALUE_UNCERTAINTY.players[key].sleeper_id;
+assert.equal(evidence(a)[0],null,'unverified uncertainty ID fails closed');
+assert.equal(tradeQuoteStaticProofId('josh allen','QB'),'4984');
+assert.equal(tradeQuoteStaticProofId('kenneth walker','RB'),'8151');
+assert.equal(tradeQuoteStaticProofId('jaylon jones','DB'),'11052');
+assert.equal(tradeQuoteStaticProofId('byron murphy','DL'),'11668');
+assert.equal(tradeQuoteStaticProofId('byron murphy','DB'),null);
+VALUE_UNCERTAINTY.players[key].sleeper_id=originalEvidenceId;
 assert(evidence(a).every(Boolean));
 assert.equal(tradeRobustnessAssessment().status,'evaluated');
 const p=PLAYER_DB[key];
