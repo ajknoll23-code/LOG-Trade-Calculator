@@ -25,12 +25,19 @@ function createFixture(source) {
   const nodes = new Map();
   const document = {
     getElementById(id) {
-      if (!nodes.has(id)) nodes.set(id,{textContent:'',style:{},hidden:true});
+      if (!nodes.has(id)) nodes.set(id,{
+        textContent:'',hidden:true,
+        style:{
+          setProperty(name,value){this[name]=value;},
+          removeProperty(name){delete this[name];}
+        }
+      });
       return nodes.get(id);
     }
   };
   const state = { myTeamSide:'A' };
-  const context = { document, state };
+  // All fixture quotes are synthetic; stale-quote behavior is tested separately.
+  const context = { document, state, savedTradePlayerQuoteIsStale:() => false };
   for (const stub of [
     'renderNeedsPanel','renderKTC','renderPackageVote','renderFullRoster','renderFindTargets',
     'renderPositionLeaders','renderRosterStrength','sidePanelHTML','renderPackageAdjustment',
