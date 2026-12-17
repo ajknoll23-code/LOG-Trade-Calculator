@@ -29,10 +29,17 @@ for(const scope of ['personal','league']){
   expect(result.birth_date,'1994-03-01');
   expect(result.fv_age_sleeper_id,'3321');
   expect(result.injury,'Sus');
-  expect(playerValueByKey(key),2473);
-  expect(playerValue('WR',31,canon.role,key),2743);  // Explicit what-if is unchanged.
+  // This test checks age custody, not an immutable production input. Exact
+  // price changes are checked separately by the scoped release allowlist.
+  const age32Quote=playerValue('WR',32,canon.role,key,'3321');
+  const age31Quote=playerValue('WR',31,canon.role,key,'3321');
+  const age31WhatIf=playerValue('WR',31,canon.role,key);
+  assert.ok(age31Quote>age32Quote,'Test ages must yield distinct quotes');
+  expect(playerValueByKey(key),age32Quote);
+  expect(age31WhatIf,age31Quote);
   expect(merge(scope,{...real,age:32},time).age,32);
   expect(merge(scope,real,Date.parse('2026-02-28T23:59:59.999Z')/1000).age,31); // Before birthday.
+  expect(playerValueByKey(key),age31Quote);
   expect(merge(scope,real,Date.parse('2026-03-01T00:00:00.000Z')/1000).age,32); // UTC birthday.
   expect(merge(scope,real,undefined).age,31);
   expect(merge(scope,real,time*1000).age,31); // Milliseconds misrepresented as seconds.
