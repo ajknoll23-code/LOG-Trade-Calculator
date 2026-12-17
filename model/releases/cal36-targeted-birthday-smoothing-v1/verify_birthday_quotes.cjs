@@ -30,9 +30,17 @@ const previousBlock=`    if(!Object.prototype.hasOwnProperty.call(LOG_VERIFIED_N
     const row = PLAYER_DB[key];
     const [id, dob, canonicalPosition] = LOG_VERIFIED_NON_RB_DOB[key];
 `;
+const aliasPatch=[
+ "  const exactRosterAlias = key==='nolan smith jr' ? '10873' :",
+ "    key==='jevón holland' ? '7666' :",
+ "    key==='anthony hill jr' ? '13365' :",
+ "    key==='deebo samuel sr' ? '5872' : null;"
+].join('\n');
+const priorAlias="  const exactRosterAlias = key==='nolan smith jr' ? '10873' : key==='jevón holland' ? '7666' : null;";
+assert.ok(candidate.includes(aliasPatch));
 const reconstructed=(candidate.slice(0,start)+candidate.slice(start+appendix.length))
- .replace(runtimeGuard,previousBlock).replace(runtimeRegion,'');
-assert.ok(reconstructed===base,'Unexpected source changes beyond two static proofs and the exact runtime age gate');
+ .replace(runtimeGuard,previousBlock).replace(runtimeRegion,'').replace(aliasPatch,priorAlias);
+assert.ok(reconstructed===base,'Unexpected source changes outside the two static proofs, runtime age gate, and two exact suffix aliases');
 const orders=['','L','M','LM','ML','MLM','LML'],dayMillis=86400000;
 const stamp=Date.parse(spec.as_of+'T21:30:00Z');
 class FixedDate extends Date{constructor(...a){super(...(a.length?a:[stamp]));}static now(){return stamp;}}
