@@ -15,17 +15,20 @@ A trade with no pre-trade snapshot is logged but never numerically
 evaluated with current/post-trade values.
 
 Pick treatment:
-- use captured early/mid/late draft-slot projection when that artifact
-  explicitly applies to the pick season;
+- new captures use early/mid/late tiers only from the verified final
+  regular-season LOG draft receipt, for the receipt's pick season;
 - otherwise use mid, matching the project's future-pick convention.
+  Previously captured evidence continues using its original slot snapshot.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -38,13 +41,31 @@ INDEX = ROOT / "index.html"
 PLAYERS_CACHE = ROOT / "data" / "players_cache.json"
 FV_PATH = ROOT / "scripts" / "artifacts" / "generated" / "value_uncertainty.json"
 MV_PATH = ROOT / "scripts" / "artifacts" / "generated" / "market_values.json"
-SLOT_PATH = ROOT / "scripts" / "draft_slot_projection.json"
+SLOT_PATH = ROOT / "data" / "draft_slot_projection.json"
 V0_PATH = ROOT / "research" / "package-adjustment-v0" / "package_adjustment_v0.json"
 
 BASE_DIR = ROOT / "research" / "package-adjustment-v1" / "prospective"
 SNAPSHOT_DIR = BASE_DIR / "snapshots"
 EVIDENCE_PATH = BASE_DIR / "trade_evidence.json"
 REPORT_PATH = BASE_DIR / "trade_evidence.md"
+
+# Reuse the producer's release pins and index parser rather than maintaining
+# another copy of the year's standings, source hash, or league configuration.
+sys.path.insert(0, str(ROOT / "scripts" / "projections"))
+from draft_slot_projection_pipeline import (
+    APPLIES_SEASON_RE,
+    FINAL_LOG_DRAFT_LOCKED_ARTIFACT_SHA256,
+    LAST_UPDATED_RE,
+    LEAGUE_SIZE,
+    PROJECTION_RE,
+    final_draft_lock,
+    format_projection_js,
+)
+
+FINAL_SEASON_RE = re.compile(
+    r"^\s*const\s+DRAFT_SLOT_FINAL_REGULAR_SEASON\s*=\s*['\"](\d{4})['\"]\s*;",
+    flags=re.M,
+)
 
 API = "https://api.sleeper.app/v1"
 MAX_WEEK = 18
@@ -240,21 +261,54 @@ def parse_pick_policy():
     }
 
 
-def load_slot_projection():
-    if not SLOT_PATH.exists():
+def load_slot_projection(cfg, captured_at):
+    lock = final_draft_lock(cfg)
+    if not lock:
         return None
-    doc = read_json(SLOT_PATH)
-    if not isinstance(doc, dict):
+    try:
+        raw = SLOT_PATH.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != FINAL_LOG_DRAFT_LOCKED_ARTIFACT_SHA256:
+            raise ValueError("not the exact released LOG draft receipt")
+        doc = json.loads(raw)
+        synced = datetime.fromisoformat(doc["source_synced_at_utc"])
+        as_of = lock["projection_as_of_date"]
+        season = lock["draft_season"]
+        if (doc["final_regular_season_lock"] != lock
+                or doc["league_id"] != lock["league_id"]
+                or doc["draft_season"] != season
+                or doc["projection_as_of_date"] != as_of
+                or synced.tzinfo is None
+                or synced.astimezone(timezone.utc).date().isoformat() != as_of
+                or synced > captured_at):
+            raise ValueError("receipt league, season or source date does not match capture")
+        tiers = doc["projection_by_roster_id"]
+        if (set(tiers) != {str(i) for i in range(1, LEAGUE_SIZE + 1)}
+                or any(tier not in {"early", "mid", "late"} for tier in tiers.values())):
+            raise ValueError("receipt lacks all 12 canonical tiers")
+        index = INDEX.read_text(encoding="utf-8")
+        if (APPLIES_SEASON_RE.findall(index) != [season]
+                or FINAL_SEASON_RE.findall(index) != [season]
+                or LAST_UPDATED_RE.findall(index) != [
+                    f"const DRAFT_SLOT_LAST_UPDATED = '{as_of}';"
+                ]
+                or PROJECTION_RE.findall(index) != [
+                    format_projection_js({int(k): v for k, v in tiers.items()})
+                ]):
+            raise ValueError("index and final regular-season receipt disagree")
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        print(f"Unverified draft slot receipt ({exc}); pick evidence will use neutral mid.",
+              file=sys.stderr)
         return None
+
+    # Keep the legacy snapshot fields consumed by pick_tier() and retain source
+    # provenance on the new snapshot; never reload these tiers for old captures.
     return {
-        "generated_at": doc.get("generated_at"),
-        "applies_to_season": str(doc.get("applies_to_season") or ""),
-        "tiers": {
-            str(k): str(v)
-            for k, v in (doc.get("tiers") or {}).items()
-            if str(v) in {"early", "mid", "late"}
-        },
-        "tiebreak_verified": doc.get("tiebreak_verified"),
+        "generated_at": doc["source_synced_at_utc"],
+        "applies_to_season": season,
+        "tiers": tiers,
+        "tiebreak_verified": True,
+        "basis": "final_regular_season_lock",
+        "receipt_sha256": FINAL_LOG_DRAFT_LOCKED_ARTIFACT_SHA256,
     }
 
 
@@ -331,7 +385,6 @@ def snapshot_payload():
     fv = load_fv()
     mv = load_mv()
     policy = parse_pick_policy()
-    slots = load_slot_projection()
     rosters = capture_rosters(league_id, cache)
 
     v0 = read_json(V0_PATH)
@@ -343,6 +396,7 @@ def snapshot_payload():
     }
 
     now = utc_now()
+    slots = load_slot_projection(cfg, now)
     return {
         "schema_version": 1,
         "status": "prospective_pretrade_evidence_snapshot",
