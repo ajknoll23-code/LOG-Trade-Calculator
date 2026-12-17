@@ -151,6 +151,24 @@ def load_fv():
         }
     if len(out) < 500:
         raise RuntimeError("Fundamental Value universe unexpectedly small")
+    # The new dated age release must not pull yesterday's FV into a new
+    # prospective observation. Scope is only the reviewed non-RB cohort;
+    # existing RB dating and all historical snapshots retain their policy.
+    if "const LOG_VERIFIED_NON_RB_DOB =" in INDEX.read_text(encoding="utf-8"):
+        import snapshot_values
+        cfg = snapshot_values.load_from_html(INDEX)
+        vintage = cfg["non_rb_fv_as_of"].isoformat()
+        if doc.get("non_rb_fv_as_of") != vintage:
+            raise RuntimeError("Non-RB FV vintage differs from uncertainty artifact; refresh before capture")
+        current = snapshot_values.compute_all_values(cfg)
+        stale = [key for key in cfg["verified_non_rb_dob"]
+                 if key not in out or key not in current or
+                 out[key]["fv"] != current[key]["value"]]
+        if stale:
+            raise RuntimeError(
+                f"Stale non-RB FV centers for {len(stale)} reviewed players; "
+                "refresh value_uncertainty from the same valuation vintage before capture"
+            )
     return out
 
 

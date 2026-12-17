@@ -747,6 +747,8 @@ def build_payload() -> dict[str, Any]:
         "position_cohorts": cohorts,
         "players": players,
     }
+    if cfg.get("non_rb_fv_as_of") is not None:
+        payload["non_rb_fv_as_of"] = cfg["non_rb_fv_as_of"].isoformat()
     validate_payload(payload)
     return payload
 

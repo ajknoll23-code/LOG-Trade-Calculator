@@ -129,7 +129,11 @@ def load_from_html(html_path):
         parse_simple_numeric_object(extract_object_body(content, "CAL26_FV_OWNER_ANCHORS"))
         if "const CAL26_FV_OWNER_ANCHORS = {" in content else {}
     )
+    verified_date = re.search(r"const LOG_NON_RB_FV_AS_OF = '([0-9-]+)';", content)
+    if "const LOG_VERIFIED_NON_RB_DOB =" in content and not verified_date:
+        raise RuntimeError("Verified non-RB DOB table requires an explicit age vintage")
     return {
+        "non_rb_fv_as_of": date.fromisoformat(verified_date.group(1)) if verified_date else None,
         "cal26_fv_owner_anchors": cal26_overrides,
         "player_db": player_db,
         "prod_mult": prod_mult,
@@ -138,6 +142,10 @@ def load_from_html(html_path):
         "role_mult": role_mult,
         "cal22_keys": cal22_keys,
         "rb_birth_date_data": rb_birth_date_data,
+        "verified_non_rb_dob": (
+            json.loads("{" + extract_object_body(content, "LOG_VERIFIED_NON_RB_DOB") + "}")
+            if "const LOG_VERIFIED_NON_RB_DOB =" in content else {}
+        ),
         "age_curve": age_curve,
         "qb_post_peak_floor": extract_scalar(content, "QB_POST_PEAK_FLOOR"),
         "lb_post_peak_decay_power": extract_scalar(content, "LB_POST_PEAK_DECAY_POWER"),
@@ -300,9 +308,30 @@ def effective_age_multiplier(
     as_of=None,
 ):
     if pos != "RB":
-        return age_multiplier(
+        baseline = age_multiplier(
             pos, age, role, real_production, raw_production, cfg
         )
+        norm_key = normalize_lookup_name(key)
+        evidence = cfg.get("verified_non_rb_dob", {}).get(norm_key)
+        row = cfg["player_db"].get(norm_key)
+        if not evidence or not row or row["pos"] != pos or row["age"] != age or row["role"] != role:
+            return baseline
+        player_id, dob, verified_pos = evidence
+        if (verified_pos != pos or
+                (row.get("fv_age_sleeper_id") and str(row["fv_age_sleeper_id"]) != player_id) or
+                (row.get("birth_date") and row["birth_date"] != dob) or
+                not isinstance(dob, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dob)):
+            return baseline
+        precise = fractional_age_from_birth_date(dob, -1, as_of or cfg.get("non_rb_fv_as_of"))
+        if not math.isfinite(precise) or not 18 <= precise <= 45:
+            return baseline
+        x = max(18, precise - .5)
+        lo, hi = math.floor(x), math.ceil(x)
+        a0 = age_multiplier(pos, lo, role, real_production, raw_production, cfg)
+        if lo == hi:
+            return a0
+        a1 = age_multiplier(pos, hi, role, real_production, raw_production, cfg)
+        return a0 + (x - lo) * (a1 - a0)
 
     norm_key = normalize_lookup_name(key)
     birth_date = cfg["rb_birth_date_data"].get(norm_key)
