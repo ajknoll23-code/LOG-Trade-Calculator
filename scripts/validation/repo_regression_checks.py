@@ -835,6 +835,14 @@ def check_trade_quote_evidence_labels():
     )
 
 
+def check_targeted_trade_release_gate():
+    subprocess.run(
+        [sys.executable, '-m', 'unittest', 'discover', '-s',
+         str(SCRIPT_DIR / 'trade_release_gate')],
+        cwd=REPO_ROOT, check=True,
+    )
+
+
 def main():
     checks = [
         check_snapshot_parity,
@@ -856,6 +864,7 @@ def main():
         check_roster_quote_provenance,
         check_forward_log_scoring_receipts,
         check_trade_quote_evidence_labels,
+        check_targeted_trade_release_gate,
         check_index_js_syntax,
     ]
     for check in checks:
