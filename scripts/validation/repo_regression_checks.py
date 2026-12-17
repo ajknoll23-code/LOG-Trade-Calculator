@@ -828,6 +828,13 @@ def check_forward_log_scoring_receipts():
     )
 
 
+def check_trade_quote_evidence_labels():
+    subprocess.run(
+        ['node', '--test', str(SCRIPT_DIR / 'trade_quote_evidence.test.cjs')],
+        cwd=REPO_ROOT, check=True,
+    )
+
+
 def main():
     checks = [
         check_snapshot_parity,
@@ -848,6 +855,7 @@ def main():
         check_saved_trade_player_quotes,
         check_roster_quote_provenance,
         check_forward_log_scoring_receipts,
+        check_trade_quote_evidence_labels,
         check_index_js_syntax,
     ]
     for check in checks:
