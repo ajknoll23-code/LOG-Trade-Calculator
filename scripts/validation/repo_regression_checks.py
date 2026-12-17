@@ -820,6 +820,14 @@ def check_roster_quote_provenance():
                    cwd=REPO_ROOT, check=True)
 
 
+def check_forward_log_scoring_receipts():
+    subprocess.run(
+        [sys.executable, '-m', 'unittest', 'discover', '-s',
+         str(SCRIPT_DIR / 'forward_log_scoring')],
+        cwd=REPO_ROOT, check=True,
+    )
+
+
 def main():
     checks = [
         check_snapshot_parity,
@@ -839,6 +847,7 @@ def main():
         check_package_sampling_contract,
         check_saved_trade_player_quotes,
         check_roster_quote_provenance,
+        check_forward_log_scoring_receipts,
         check_index_js_syntax,
     ]
     for check in checks:
