@@ -103,6 +103,7 @@ class FinalDraftTierCaptureTests(unittest.TestCase):
             transaction = {
                 "roster_ids": [3, 12], "draft_picks": [
                     {"season": "2027", "round": 1, "roster_id": 12, "owner_id": 3},
+                    {"season": "2027", "round": 1, "roster_id": 3, "owner_id": 12},
                     {"season": "2028", "round": 1, "roster_id": 3, "owner_id": 12},
                 ],
             }
@@ -122,10 +123,15 @@ class FinalDraftTierCaptureTests(unittest.TestCase):
             self.assertEqual(old["sides"][0]["received_assets"][0]["tier_source"],
                              "future_pick_default_mid")
             first = new["sides"][0]["received_assets"][0]
-            self.assertEqual((first["tier"], first["tier_source"], first["fv"]),
-                             ("late", "captured_slot_projection", 4658))
-            self.assertEqual(new["sides"][1]["received_assets"][0]["tier_source"],
-                             "future_pick_default_mid")
+            self.assertEqual((first["original_roster_id"], first["tier"],
+                              first["tier_source"], first["fv"]),
+                             ("12", "late", "captured_slot_projection", 4658))
+            second, future = new["sides"][1]["received_assets"]
+            self.assertEqual((second["original_roster_id"], second["tier"],
+                              second["tier_source"], second["fv"]),
+                             ("3", "mid", "captured_slot_projection", 5076))
+            self.assertEqual((future["tier"], future["tier_source"]),
+                             ("mid", "future_pick_default_mid"))
             self.assertEqual({path: path.read_bytes() for path in root.iterdir()}, immutable)
 
 
