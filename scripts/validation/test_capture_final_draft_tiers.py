@@ -80,7 +80,7 @@ class FinalDraftTierCaptureTests(unittest.TestCase):
             for attr, result in {
                 "ROOT": root, "EVIDENCE_PATH": old_trade_path, "SNAPSHOT_DIR": root,
                 "player_cache": lambda: {}, "load_fv": lambda: {},
-                "load_mv": lambda: {}, "capture_rosters": lambda league, cache: {},
+                "load_mv": lambda fv=None: {}, "capture_rosters": lambda league, cache: {},
                 "utc_now": lambda: self.now,
             }.items():
                 ctx.enter_context(patch.object(capture, attr, result))
