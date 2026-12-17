@@ -11,7 +11,7 @@ const elements = new Map();
 function getElementById(id){
   if(!elements.has(id)){
     const value = id.startsWith('ppos-') ? 'RB' : id.startsWith('page-') ? '24' : id.startsWith('prole-') ? 'Starter' : '';
-    elements.set(id,{value,dataset:{},style:{},setAttribute(){}});
+    elements.set(id,{value,dataset:{},style:{},setAttribute(){},focus(){}});
   }
   return elements.get(id);
 }
