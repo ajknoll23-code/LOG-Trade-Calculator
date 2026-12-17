@@ -182,6 +182,8 @@ def live_js_values():
         _extract_const_object(text, "RB_BIRTH_DATE_DATA"),
         (_extract_const_object(text, "LOG_VERIFIED_NON_RB_DOB")
          if "const LOG_VERIFIED_NON_RB_DOB =" in text else ""),
+        (_extract_const_object(text, "LOG_VERIFIED_RUNTIME_NON_RB_DOB")
+         if "const LOG_VERIFIED_RUNTIME_NON_RB_DOB =" in text else ""),
         (re.search(r"const LOG_NON_RB_FV_AS_OF = '[0-9-]+';", text).group(0)
          if "const LOG_VERIFIED_NON_RB_DOB =" in text else ""),
         _extract_const_object(text, "CAL26_FV_OWNER_ANCHORS"),
@@ -852,6 +854,11 @@ def check_targeted_trade_release_gate():
     )
 
 
+def check_birthday_capture_preflight():
+    tool = REPO_ROOT / "model/releases/cal36-targeted-birthday-smoothing-v1/verify_capture_preflight.py"
+    subprocess.run([sys.executable, str(tool)], cwd=REPO_ROOT, check=True)
+
+
 def main():
     checks = [
         check_snapshot_parity,
@@ -875,6 +882,7 @@ def main():
         check_trade_quote_evidence_labels,
         check_trade_result_and_uncertainty,
         check_targeted_trade_release_gate,
+        check_birthday_capture_preflight,
         check_index_js_syntax,
     ]
     for check in checks:

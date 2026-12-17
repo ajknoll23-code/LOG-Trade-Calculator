@@ -13,10 +13,26 @@ for(const [name,v] of Object.entries(targets)){
   assert.equal(p.length,1,name);assert.equal(p[0].birth_date,v.dob,name);assert.equal(cache[v.id]?.birth_date,v.dob,name);
 }
 const open='const LOG_VERIFIED_NON_RB_DOB = {\n',start=candidate.indexOf(open)+open.length;
-assert.ok(start>open.length);let appendix='';
-for(const [k,v] of Object.entries(targets))appendix+='  '+JSON.stringify(k)+': '+JSON.stringify([v.id,v.dob,v.pos])+',\n';
+assert.ok(start>open.length);const rowsFor = authority => Object.entries(targets).filter(([,v])=>v.authority===authority)
+  .map(([k,v])=>'  '+JSON.stringify(k)+': '+JSON.stringify([v.id,v.dob,v.pos])+',\n').join('');
+const appendix=rowsFor('static');
 assert.equal(candidate.slice(start,start+appendix.length),appendix);
-assert.ok(candidate.slice(0,start)+candidate.slice(start+appendix.length)===base,'Any index drift beyond seven DOB records fails the release');
+const runtimeMap='const LOG_VERIFIED_RUNTIME_NON_RB_DOB = {\n'+rowsFor('verified_runtime')+'};';
+assert.ok(candidate.includes(runtimeMap));
+const runtimeRegion=/\/\/ Roster-only DOB proofs are deliberately excluded[^]*?\n\};\n\n(?=function effectiveAgeMultiplier\()/;
+const changedA=candidate.indexOf('    if(!Object.prototype.hasOwnProperty.call(PLAYER_DB,key)) return baseline;',candidate.indexOf('function effectiveAgeMultiplier('));
+const changedB=candidate.indexOf('    // Use a reviewed DOB only for canonical player value inputs.',changedA);
+assert.ok(changedA>0&&changedB>changedA);
+const runtimeGuard=candidate.slice(changedA,changedB);
+assert.ok(runtimeGuard.includes('row.runtimeSyncedOnly')&&runtimeGuard.includes('row.fv_age_sleeper_id !== id')&&runtimeGuard.includes('row.birth_date !== dob'));
+const previousBlock=`    if(!Object.prototype.hasOwnProperty.call(LOG_VERIFIED_NON_RB_DOB,key) ||
+       !Object.prototype.hasOwnProperty.call(PLAYER_DB,key)) return baseline;
+    const row = PLAYER_DB[key];
+    const [id, dob, canonicalPosition] = LOG_VERIFIED_NON_RB_DOB[key];
+`;
+const reconstructed=(candidate.slice(0,start)+candidate.slice(start+appendix.length))
+ .replace(runtimeGuard,previousBlock).replace(runtimeRegion,'');
+assert.ok(reconstructed===base,'Unexpected source changes beyond two static proofs and the exact runtime age gate');
 const orders=['','L','M','LM','ML','MLM','LML'],dayMillis=86400000;
 const stamp=Date.parse(spec.as_of+'T21:30:00Z');
 class FixedDate extends Date{constructor(...a){super(...(a.length?a:[stamp]));}static now(){return stamp;}}
@@ -62,10 +78,13 @@ function read(source,order){
       const wrongId=calc(later,days[1],'999999900');
       p.birth_date='2000-02-30';const wrongDob=calc(later,days[1],job.id);
       Object.assign(p,original);p.fv_age_sleeper_id='999999901';const wrongRosterId=calc(later,days[1],job.id);
+      Object.assign(p,original);p.birth_date=null;const missingDOB=calc(later,days[1],job.id);
+      Object.assign(p,original);p.runtimeSyncedOnly=false;const missingRuntimeOrigin=calc(later,days[1],job.id);
       Object.assign(p,original);
       delete p.fv_age_sleeper_id;if(original.fv_age_sleeper_id)p.fv_age_sleeper_id=original.fv_age_sleeper_id;
       if(!Object.hasOwn(original,'birth_date'))delete p.birth_date;
-      tests[key]={days,curve,stale,fresh,vintages,wrongId,wrongDob,wrongRosterId};
+      if(!Object.hasOwn(original,'runtimeSyncedOnly'))delete p.runtimeSyncedOnly;
+      tests[key]={days,curve,stale,fresh,vintages,wrongId,wrongDob,wrongRosterId,missingDOB,missingRuntimeOrigin};
     }
     for(const y of PICK_SEASONS)for(let r=1;r<=6;r++)for(const tier of ['early','mid','late'])picks.push(pickValue(r,tier,y));
     JSON.stringify({rows,picks,tests,entries,dupGuards});
@@ -90,6 +109,10 @@ for(const order of orders){
    assert.equal(y.wrongId,x.curve[1],k+' explicit wrong ID rejected');
    assert.equal(y.wrongDob,x.curve[1],k+' wrong DOB rejected');
    assert.equal(y.wrongRosterId,x.curve[1],k+' wrong loaded ID rejected');
+   if(targets[k].authority==='verified_runtime'){
+     assert.equal(y.missingDOB,x.curve[1],k+' a missing runtime DOB must not inherit a known quote');
+     assert.equal(y.missingRuntimeOrigin,x.curve[1],k+' an unverified/static origin must not inherit a runtime quote');
+   }
    const rawGap=Math.abs(x.curve[1]-x.curve[0]),smoothGap=Math.abs(y.curve[1]-y.curve[0]);
    assert.ok(smoothGap<=3&&smoothGap<rawGap,k+' boundary smoothing');
    if(order==='L')calendar[k]={date:y.days[1],old:x.curve.slice(0,2),smooth:y.curve.slice(0,2),
