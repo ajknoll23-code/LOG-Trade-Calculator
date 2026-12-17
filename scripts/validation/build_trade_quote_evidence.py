@@ -14,6 +14,7 @@ END='/* TRADE_FV_EVIDENCE_V1_GENERATED_END */'
 LEGACY='cal15-idp-2026-horizon-bounded-v1'
 LATE='cal27-log-2026-week14-targeted-production-v1'
 ROLE='cal28-log-qb-role-followthrough-2026-w15-v1'
+VETERANS='cal31-log-2026-week14-veteran-production-v1'
 FOLLOW_UP='cal30-log-2026-week14-supporting-production-v1'
 def rel(key):return json.loads((RELEASE/key/'release.json').read_text(encoding='utf-8'))
 
@@ -37,6 +38,8 @@ def catalog(text):
         add(name,row['id'],row['pos'],row['deployed_raw'],'w14')
     for name,row in rel(FOLLOW_UP)['players'].items():
         add(name,row['id'],row['pos'],row['deployed_raw'],'w14_followup')
+    for name,row in rel(VETERANS)['players'].items():
+        add(name,row['id'],row['pos'],row['deployed_raw'],'w14_veterans')
     row=rel(ROLE)['cases']['daniel jones']
     add('daniel jones',row['id'],row['position'],row['recommended_raw'],'w15_role')
     return result
