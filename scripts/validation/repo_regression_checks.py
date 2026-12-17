@@ -778,6 +778,14 @@ def check_package_sampling_contract():
         "25/25 display balance, slot-bound transport, FV/candidate blind"
     )
 
+def check_trade_player_aliases():
+    subprocess.run(
+        ["node", str(SCRIPT_DIR / "trade_player_alias_regression.js"), str(INDEX)],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+
+
 def check_index_js_syntax():
     text = INDEX.read_text(encoding="utf-8")
     scripts = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S | re.I)
@@ -798,6 +806,7 @@ def main():
         check_dual_eligibility_audit,
         check_team_identity,
         check_aliases_and_ktc_positions,
+        check_trade_player_aliases,
         check_idp_v1_projection_invariants,
         check_canonical_history_and_v1_bridge,
         check_preferred_bake_preview_invariants,
