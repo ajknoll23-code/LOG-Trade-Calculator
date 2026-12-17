@@ -5738,6 +5738,8 @@ let TRADED_PICKS = [
 
 const DRAFT_PICKS_SYNC_URL = 'https://raw.githubusercontent.com/ajknoll23-code/LOG-Trade-Calculator/refs/heads/main/data/draft_picks.json';
 let DRAFT_PICKS_LAST_SYNCED = null;
+let DRAFT_PICKS_ACCEPTED_AT = null;
+let DRAFT_PICKS_SYNC_IN_FLIGHT = null;
 let draftPickFeedState = 'loading';
 const DRAFT_PICK_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 const DRAFT_PICK_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
@@ -5890,9 +5892,11 @@ function normalizeLiveTradedPicks(rows){
 }
 
 function syncDraftPicksFromGitHub(){
+  if(DRAFT_PICKS_SYNC_IN_FLIGHT) return DRAFT_PICKS_SYNC_IN_FLIGHT;
   draftPickFeedState = 'loading';
+  render();
   const url = `${DRAFT_PICKS_SYNC_URL}?v=${Date.now()}`;
-  return fetch(url, {cache:'no-store'})
+  DRAFT_PICKS_SYNC_IN_FLIGHT = fetch(url, {cache:'no-store'})
     .then(r => {
       if(!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
@@ -5905,12 +5909,18 @@ function syncDraftPicksFromGitHub(){
          stamped * 1000 > now + DRAFT_PICK_FUTURE_TOLERANCE_MS){
         throw new Error('invalid or missing pick snapshot timestamp');
       }
+      if(DRAFT_PICKS_ACCEPTED_AT !== null && stamped < DRAFT_PICKS_ACCEPTED_AT){
+        throw new Error('pick snapshots arrived out of date');
+      }
       DRAFT_PICKS_LAST_SYNCED = stamped;
       if(now - stamped * 1000 > DRAFT_PICK_MAX_AGE_MS){
         draftPickFeedState = 'stale';
         return null;
       }
-      TRADED_PICKS.splice(0, TRADED_PICKS.length, ...rows);
+      if(DRAFT_PICKS_ACCEPTED_AT !== stamped){
+        TRADED_PICKS.splice(0, TRADED_PICKS.length, ...rows);
+        DRAFT_PICKS_ACCEPTED_AT = stamped;
+      }
       draftPickFeedState = 'fresh';
       return rows.length;
     })
@@ -5919,10 +5929,11 @@ function syncDraftPicksFromGitHub(){
       console.warn('Pick ownership snapshot unavailable:', err);
       return null;
     })
-    .then(result => {
+    .finally(() => {
+      DRAFT_PICKS_SYNC_IN_FLIGHT = null;
       render();
-      return result;
     });
+  return DRAFT_PICKS_SYNC_IN_FLIGHT;
 }
 
 function exactPickKey(season, round, originalRosterId){
@@ -11107,7 +11118,16 @@ function renderPositionLeaders(){
    now). Needs LEAGUE_ROSTERS from the live league sync, same as Find
    Trade Targets and the KTC self-interest guardrail -- shows a helpful
    message rather than an empty chart if that hasn't run yet. */
-function computeRosterStrength(){
+function computeRosterStrength(pickGroups = exactPickOwnerGroups()){
+  // Use the same verified ownership book as Add League Pick. A dated
+  // snapshot that disagrees with the loaded franchises is not enough.
+  const picksByOwner = new Map();
+  for(const {picks} of pickGroups){
+    for(const pick of picks){
+      if(!picksByOwner.has(pick.currentOwnerId)) picksByOwner.set(pick.currentOwnerId, []);
+      picksByOwner.get(pick.currentOwnerId).push(pick);
+    }
+  }
   const teams = [];
   for(const rosterId in LEAGUE_ROSTERS){
     const team = LEAGUE_ROSTERS[rosterId];
@@ -11123,7 +11143,7 @@ function computeRosterStrength(){
     }
     players.sort((a,b) => b.val - a.val);
 
-    const picks = draftPickOwnershipVerified() ? computeTeamPicks(rosterId) : [];
+    const picks = picksByOwner.get(Number(rosterId)) || [];
     const picksTotal = picks.reduce((s,p) => s + p.value, 0);
     total += picksTotal;
 
@@ -11147,8 +11167,9 @@ function renderRosterStrength(){
     return;
   }
 
-  const teams = computeRosterStrength();
-  const picksScope = draftPickOwnershipVerified() ? '' :
+  const pickGroups = exactPickOwnerGroups();
+  const teams = computeRosterStrength(pickGroups);
+  const picksScope = pickGroups.length ? '' :
     '<p class="trade-result-basis">Player values only · pick ownership unverified</p>';
   const maxTotal = teams[0] ? teams[0].total : 1;
 
@@ -11965,7 +11986,11 @@ function syncMarketValueFromGitHub(){
 function tradePlayerIdentity(name, pos){
   const key = normalizeName(String(name || ''));
   if(!key) return null; // Blank synthetic placeholders are not real identities.
-  return (tradePlayerAliasKey(key) || key) + '|' + String(pos || '').trim().toUpperCase();
+  const canonicalKey = tradePlayerAliasKey(key) || key;
+  // A position edit changes the scenario price, not the underlying player.
+  if(Object.prototype.hasOwnProperty.call(PLAYER_DB,canonicalKey)) return 'player:' + canonicalKey;
+  // Preserve separate what-if placeholders at different positions.
+  return 'hypothetical:' + key + '|' + String(pos || '').trim().toUpperCase();
 }
 
 function tradeAlreadyHasPlayer(name, pos){
@@ -12015,14 +12040,37 @@ function addPickAsset(side, year, round, slot){
   return true;
 }
 
-function exactPickOwnerGroups(){
-  if(!draftPickOwnershipVerified()) return [];
+function exactPickKnownRosterIds(){
+  if(!draftPickOwnershipVerified()) return null;
   const ids = Object.keys(LEAGUE_ROSTERS).map(Number);
-  if(ids.length !== 12 || ids.some(id => !Number.isSafeInteger(id) || id < 1)) return [];
+  if(ids.length !== 12 || new Set(ids).size !== 12 ||
+      ids.some(id => !Number.isSafeInteger(id) || id < 1 || id > 12)) return null;
   const known = new Set(ids);
   if(TRADED_PICKS.some(t => PICK_SEASONS.includes(t.season) &&
-    (!known.has(t.roster_id) || !known.has(t.owner_id)))) return [];
-  return ids.map(id => {
+    (!known.has(t.roster_id) || !known.has(t.owner_id)))) return null;
+  return known;
+}
+
+function savedExactPickNewOwner(asset){
+  if(asset?.type !== 'pick' || !asset.pickKey ||
+      !Number.isFinite(asset.pickSnapshotAt) || !Number.isFinite(DRAFT_PICKS_LAST_SYNCED) ||
+      DRAFT_PICKS_LAST_SYNCED <= asset.pickSnapshotAt) return null;
+  const known = exactPickKnownRosterIds();
+  const original = asset.originalRosterId;
+  const previous = asset.currentOwnerId;
+  const [season,roundText] = String(asset.pickKey).split(':');
+  const round = Number(roundText);
+  if(!known?.has(original) || !known.has(previous) || !PICK_SEASONS.includes(season) ||
+      !PICK_ROUNDS.includes(round) || asset.pickKey !== exactPickKey(season,round,original)) return null;
+  const trade = TRADED_PICKS.find(t => t.season === season && t.round === round && t.roster_id === original);
+  const current = trade ? trade.owner_id : original;
+  return previous === current ? null : (LEAGUE_ROSTERS[current].team_name || `Team ${current}`);
+}
+
+function exactPickOwnerGroups(){
+  const known = exactPickKnownRosterIds();
+  if(!known) return [];
+  return [...known].map(id => {
     const owner = LEAGUE_ROSTERS[id].team_name || `Team ${id}`;
     const picks = computeTeamPicks(id).map(pick => ({
       ...pick, owner,
@@ -12059,9 +12107,11 @@ function addExactPickAsset(side, pickKey){
 
 function exactPickFormHTML(side){
   const groups = exactPickOwnerGroups();
+  const checking = draftPickFeedState === 'loading';
+  const recheck = `<button class="tab-btn exact-pick-refresh" type="button" onclick="syncDraftPicksFromGitHub()"${checking ? ' disabled' : ''}>${checking ? 'Checking pick ownership…' : 'Recheck pick ownership'}</button>`;
   if(!groups.length) {
     const why = draftPickOwnershipVerified() ? 'League teams unavailable.' : 'Pick ownership unverified.';
-    return `<p class="trade-result-basis">League picks unavailable · ${why}</p>`;
+    return `<p class="trade-result-basis">League picks unavailable · ${why}</p>${recheck}`;
   }
   const grouped = groups.map(({owner,picks}) =>
     `<optgroup label="${escapeHtml(owner)}">${picks.map(p =>
@@ -12072,6 +12122,7 @@ function exactPickFormHTML(side){
     <select id="exactPick-${side}"><option value="">Select a league pick</option>${grouped}</select>
     <button class="add-btn exact-pick-submit" type="button" onclick="return submitExactPick('${side}')">Add League Pick</button>
     <span id="exactPickNotice-${side}" class="trade-result-basis" role="status"></span>
+    ${recheck}
   </div>`;
 }
 
@@ -12721,6 +12772,7 @@ function assetRowHTML(side, a){
   const tag = a.type === 'player' ? (a.dataDriven ? ' · <span style="color:var(--green)">data</span>' : ' · <span style="color:var(--text-dim)">est.</span>') : '';
   const inj = a.type === 'player' ? injuryBadge(a.injury) : '';
   const savedQuoteChanged = savedTradePlayerQuoteIsStale(a);
+  const newPickOwner = savedExactPickNewOwner(a);
   const meta = a.type === 'player' ? `${escapeHtml(a.pos)} · Age ${escapeHtml(a.quoteDisplayAge ?? displayPlayerAge(a.pos, a.age, a.name))} · FV role input: ${escapeHtml(a.role)}${logR1RoleBandInlineHTML(a.name, a.pos)}${tag}${inj}` : a.pickKey
     ? `via ${escapeHtml(a.pickOrigin)} · owned by ${escapeHtml(a.pickOwner)} at add time${a.pickKey.startsWith(DRAFT_SLOT_FINAL_REGULAR_SEASON + ':') ? ' · final regular-season tier' : ''}`
     : 'Hypothetical draft pick';
@@ -12738,6 +12790,7 @@ function assetRowHTML(side, a){
         <div class="asset-title">${escapeHtml(a.name)}${confBadge}</div>
         <div class="asset-meta">${meta}</div>
         ${savedQuoteChanged ? '<div class="asset-market" style="color:var(--amber);">Saved FV · roster quote changed</div>' : ''}
+        ${newPickOwner ? `<div class="asset-market" style="color:var(--amber);">Pick now held by ${escapeHtml(newPickOwner)} · saved FV unchanged</div>` : ''}
       </div>
       <div class="asset-right">
         <div class="asset-value-stack">
@@ -14602,10 +14655,76 @@ function applyTradeAliasFields(side, aliasKey){
   });
 }
 
-function applyMatch(side, key){
+/* Reviewed collisions against canonical FV IDs and the public Sleeper cache
+   (2026-12-17). Team labels identify these pinned IDs, not a name lookup.
+   A later verified roster ID/team can update the modeled player's label. */
+const TRADE_REVIEWED_NAME_COLLISIONS = Object.freeze({
+  'byron young': Object.freeze({id:'10917', team:'LAR', pos:'DL', other:'PHI DL'}),
+  'devonta smith': Object.freeze({id:'7525', team:'PHI', pos:'WR', other:'CAR DB'}),
+  'jaylon jones': Object.freeze({id:'11052', team:'TEN', pos:'DB', other:'JAX DB'}),
+  'justin jefferson': Object.freeze({id:'6794', team:'MIN', pos:'WR', other:'CLE LB'}),
+});
+
+function tradeNameCollision(key){
+  return Object.prototype.hasOwnProperty.call(TRADE_REVIEWED_NAME_COLLISIONS,key)
+    ? TRADE_REVIEWED_NAME_COLLISIONS[key] : null;
+}
+
+function tradeCollisionChoice(key){
+  const proof = tradeNameCollision(key);
   const hit = PLAYER_DB[key];
-  if(!hit) return;
-  document.getElementById(`pname-${side}`).value = titleCase(key);
+  if(!proof || !hit || hit.pos !== proof.pos ||
+     (hit.fv_age_sleeper_id != null && String(hit.fv_age_sleeper_id) !== proof.id)) return null;
+  const sameId = String(hit.fv_age_sleeper_id || '') === proof.id;
+  const team = sameId && /^[A-Z]{2,3}$/.test(hit.team || '') ? hit.team : proof.team;
+  return { ...proof, team };
+}
+
+function renderTradePlayerSuggestions(side, matches){
+  const box = document.getElementById(`suggest-${side}`);
+  if(!box) return;
+  box.innerHTML = matches.map(k => {
+    const p = PLAYER_DB[k];
+    const collision = tradeNameCollision(k);
+    const choice = tradeCollisionChoice(k);
+    if(collision && !choice) return '';
+    const team = choice ? choice.team : '';
+    const meta = [team,p.pos].filter(Boolean).join(' ');
+    const label = choice ? `Add ${titleCase(k)}` : titleCase(k);
+    return `<button type="button" class="suggest-item" data-key="${escapeHtml(k)}"
+       onmousedown="event.preventDefault()" onclick="selectAndAddMatch('${side}',this.dataset.key)">
+      <span>${escapeHtml(label)}</span>
+      <span class="suggest-meta">${escapeHtml(meta)} · Age ${displayPlayerAge(p.pos, p.age, k)}${injuryBadge(p.injury)}</span>
+    </button>`;
+  }).join('');
+  box.style.display = box.innerHTML ? 'block' : 'none';
+}
+
+function promptTradeCollision(side,key){
+  const tag = document.getElementById(`matchTag-${side}`);
+  if(tag){
+    const choice = tradeCollisionChoice(key);
+    tag.textContent = choice
+      ? `Shared name. Select ${choice.team} ${choice.pos} to add; ${choice.other} is not priced here.`
+      : 'Shared name. No verified match right now. Use a different name for a what-if.';
+    tag.setAttribute('role','status');
+  }
+  renderTradePlayerSuggestions(side, [key]);
+}
+
+function applyMatch(side, key, explicitChoice=false){
+  const hit = PLAYER_DB[key];
+  if(!hit) return false;
+  const collision = tradeNameCollision(key);
+  const choice = tradeCollisionChoice(key);
+  if(collision && (!explicitChoice || !choice)){
+    promptTradeCollision(side,key);
+    return false;
+  }
+  const input = document.getElementById(`pname-${side}`);
+  input.value = titleCase(key);
+  if(choice) input.dataset.confirmedTradePlayerId = choice.id;
+  else delete input.dataset.confirmedTradePlayerId;
   tradeAliasFields(side).forEach(field => {
     delete field.dataset.tradeEdited;
     delete field.dataset.beforeAlias;
@@ -14614,17 +14733,18 @@ function applyMatch(side, key){
   document.getElementById(`page-${side}`).value = hit.age;
   document.getElementById(`prole-${side}`).value = hit.role;
   const tag = document.getElementById(`matchTag-${side}`);
-  if(tag) tag.innerHTML = '✓ matched' + injuryBadge(hit.injury);
+  if(tag) tag.innerHTML = '✓ matched' + (choice ? ' · ' + escapeHtml(choice.team + ' ' + choice.pos) : '') + injuryBadge(hit.injury);
   const box = document.getElementById(`suggest-${side}`);
   if(box){ box.style.display = 'none'; box.innerHTML = ''; }
+  return true;
 }
 
 /* PLAYER_SUGGESTION_AUTO_ADD_V1
    Selecting a visible autocomplete result is now the complete add action.
    Exact-name typing still only autofills via applyMatch(). */
 function selectAndAddMatch(side, key){
-  applyMatch(side, key);
-  submitPlayer(side);
+  if(!applyMatch(side, key, true)) return false;
+  return submitPlayer(side);
 }
 
 function handleNameInput(side){
@@ -14635,8 +14755,15 @@ function handleNameInput(side){
   const key = normalizeName(raw);
 
   if(tag) tag.textContent = '';
+  delete input.dataset.confirmedTradePlayerId;
 
   const aliasKey = tradePlayerAliasKey(key);
+  const collisionKey = aliasKey || key;
+  if(tradeNameCollision(collisionKey)){
+    applyTradeAliasFields(side,null);
+    promptTradeCollision(side,collisionKey);
+    return;
+  }
   applyTradeAliasFields(side,aliasKey);
   if(!key){
     if(box){ box.style.display='none'; box.innerHTML=''; }
@@ -14671,15 +14798,7 @@ function handleNameInput(side){
     return;
   }
 
-  box.innerHTML = matches.map(k => {
-    const p = PLAYER_DB[k];
-    return `<button type="button" class="suggest-item" data-key="${escapeHtml(k)}"
-       onmousedown="event.preventDefault()" onclick="selectAndAddMatch('${side}',this.dataset.key)">
-      <span>${escapeHtml(titleCase(k))}</span>
-      <span class="suggest-meta">${escapeHtml(p.pos)} · Age ${displayPlayerAge(p.pos, p.age, k)}${injuryBadge(p.injury)}</span>
-    </button>`;
-  }).join('');
-  box.style.display = 'block';
+  renderTradePlayerSuggestions(side, matches);
 }
 
 function handleSuggestKeydown(event, side){
@@ -14708,9 +14827,20 @@ function setTab(side, tab){
 }
 
 function submitPlayer(side){
-  const name = document.getElementById(`pname-${side}`).value.trim();
+  const input = document.getElementById(`pname-${side}`);
+  const name = input.value.trim();
   const key = normalizeName(name);
   const aliasKey = tradePlayerAliasKey(key);
+  const collisionKey = aliasKey || key;
+  if(tradeNameCollision(collisionKey)){
+    const choice = tradeCollisionChoice(collisionKey);
+    if(!choice || input.dataset.confirmedTradePlayerId !== choice.id){
+      input.focus();
+      promptTradeCollision(side,collisionKey);
+      return false;
+    }
+    delete input.dataset.confirmedTradePlayerId;
+  }
   if(!aliasKey && !Object.prototype.hasOwnProperty.call(PLAYER_DB,key) &&
       Object.prototype.hasOwnProperty.call(ALIASES,key)){
     document.getElementById(`pname-${side}`).focus();

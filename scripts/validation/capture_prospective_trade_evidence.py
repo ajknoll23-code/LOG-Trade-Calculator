@@ -69,6 +69,7 @@ FINAL_SEASON_RE = re.compile(
 
 API = "https://api.sleeper.app/v1"
 MAX_WEEK = 18
+PLAYER_IDENTITY_BASIS = "sleeper_id_exact_v1"
 
 POS_MAP = {
     "QB":"QB","RB":"RB","WR":"WR","TE":"TE","K":"K",
@@ -167,6 +168,7 @@ def load_fv():
             continue
         out[normalize_name(name)] = {
             "fv": value,
+            "sleeper_id": row.get("sleeper_id"),
             "pos": row.get("pos"),
             "uncertainty_tier": row.get("uncertainty_tier"),
         }
@@ -429,6 +431,7 @@ def snapshot_payload():
         "captured_epoch_ms": int(now.timestamp() * 1000),
         "league_id": league_id,
         "fundamental_values": fv,
+        "player_identity_basis": PLAYER_IDENTITY_BASIS,
         "market_values": mv,
         "pick_policy": policy,
         "draft_slot_projection": slots,
@@ -515,16 +518,42 @@ def geometry(values, other_values):
     }
 
 
+def player_value_index(snapshot):
+    """Only new captures have trusted valuation IDs. Old snapshots retain
+    the name-key lookup with which they were originally captured.
+    """
+    if "player_identity_basis" not in snapshot:
+        return None
+    if snapshot["player_identity_basis"] != PLAYER_IDENTITY_BASIS:
+        return {}
+    by_id = {}
+    ambiguous = set()
+    for key, row in snapshot["fundamental_values"].items():
+        player_id = row.get("sleeper_id")
+        if not isinstance(player_id, str) or not re.fullmatch(r"[1-9][0-9]*", player_id):
+            continue
+        if player_id in by_id:
+            ambiguous.add(player_id)
+        else:
+            by_id[player_id] = key
+    return {uid: key for uid, key in by_id.items() if uid not in ambiguous}
+
+
 def side_assets(t, rid, snapshot, cache):
     assets = []
     unresolved = []
+    by_id = player_value_index(snapshot)
 
     for pid, receiving_rid in (t.get("adds") or {}).items():
         if str(receiving_rid) != str(rid):
             continue
         p = resolve_player(pid, cache)
-        fvrow = snapshot["fundamental_values"].get(p["key"])
-        mvrow = snapshot["market_values"].get(p["key"])
+        key = p["key"] if by_id is None else by_id.get(p["player_id"])
+        fvrow = snapshot["fundamental_values"].get(key)
+        mvrow = snapshot["market_values"].get(key)
+        if by_id is not None and fvrow is not None:
+            p["key"] = key
+            p["pos"] = fvrow.get("pos")
         fv = finite((fvrow or {}).get("fv"))
         if fv is None:
             unresolved.append({
@@ -759,6 +788,30 @@ def write_report(doc):
 
 
 def selftest():
+    # Real public collisions: these IDs share both name and position.
+    byron = {"10917": {"full_name": "Byron Young", "position": "DL"},
+             "10925": {"full_name": "Byron Young", "position": "DL"},
+             "8151": {"full_name": "Kenneth Walker III", "position": "RB"},
+             "4634": {"full_name": "Kenneth Walker", "position": "WR"}}
+    vals = {
+        "byron young": {"sleeper_id": "10917", "fv": 4919, "pos": "DL"},
+        "kenneth walker": {"sleeper_id": "8151", "fv": 4693, "pos": "RB"},
+    }
+    ids = {"fundamental_values": vals, "market_values": {"kenneth walker": {"mv": 4100}},
+           "pick_policy": {}, "player_identity_basis": PLAYER_IDENTITY_BASIS}
+    txn = {"adds": {"10917": 1, "10925": 1, "8151": 1, "4634": 1}}
+    assets, unresolved = side_assets(txn, 1, ids, byron)
+    assert [(a["fv"], a["mv"]) for a in assets] == [
+        (4919, None), (None, None), (4693, 4100), (None, None)]
+    assert [a["player_id"] for a in unresolved] == ["10925", "4634"]
+    assert assets[2]["key"] == "kenneth walker" and assets[2]["pos"] == "RB"
+    duplicate = {**ids, "fundamental_values": {**vals, "other byron": vals["byron young"]}}
+    assert player_value_index(duplicate) == {"8151": "kenneth walker"}
+    assert player_value_index({**ids, "player_identity_basis": "unknown"}) == {}
+    legacy = {k: v for k, v in ids.items() if k != "player_identity_basis"}
+    old, _ = side_assets(txn, 1, legacy, byron)
+    assert [a["fv"] for a in old] == [4919, 4919, None, 4693]
+
     fv = {"current": {"fv": 500}, "stale": {"fv": 520},
           "negative": {"fv": 600}, "zero": {"fv": 100}, "missing": {"fv": 200},
           "boolean": {"fv": 300}}
