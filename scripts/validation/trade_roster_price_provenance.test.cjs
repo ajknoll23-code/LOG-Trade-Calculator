@@ -14,7 +14,8 @@ function engine(){
   vm.runInContext(script.slice(0,stop)+`
     render=()=>{};
     globalThis.testApi={PLAYER_DB,PROD_MULT,state,mergeLiveRoster,mergeLeagueRosters,playerValueByKey,
-      tradePlayerAliasKey,addPlayerAsset,normalizeName,resolveExistingKey};
+      tradePlayerAliasKey,addPlayerAsset,normalizeName,resolveExistingKey,tradePlayerIdentity,
+      savedTradePlayerQuoteIsStale,tradePendingVerifiedRosterShadow};
   `,context);
   context.testApi.installExternalGuard=()=>{
     const code=fs.readFileSync('scripts/team_utility_projection_runtime.js','utf8');
@@ -117,4 +118,38 @@ test('normal, late and missing optional pricing script agree after repeated pers
   for(const key of ['konata mumpfield','kedon slovis','kendal daniels'])
     assert.equal(e.PLAYER_DB[key].runtimeSyncedOnly,true,why+' lost inferred-role provenance');
  }
+});
+
+
+test('verified alternate names cannot quote or add the same player twice; pending names fail closed',()=>{
+  const e=engine();
+  const players=[
+    {...p('13338','Kevin Coleman Jr.','WR',['WR'],23),team:'MIA',birth_date:'2003-09-10'},
+    {...p('8122','Zonovan Knight','RB',['RB'],25),team:'ARI'},
+  ];
+  const aliases=[['Kevin Coleman','kevin coleman jr'],['Bam Knight','zonovan knight']];
+  for(const [name,real] of aliases){
+    assert.equal(e.tradePendingVerifiedRosterShadow(e.normalizeName(name)),true);
+    assert.equal(e.addPlayerAsset('A',name,'WR',23,'Starter'),false);
+    assert.equal(e.addPlayerAsset('A',real,'WR',23,'Starter'),false);
+  }
+  e.mergeLeagueRosters({synced_at:at,rosters:[{roster_id:1,bench:players}]});
+  for(const [name,key] of aliases){
+    const row=e.PLAYER_DB[key];
+    assert.equal(e.tradePlayerAliasKey(e.normalizeName(name)),key);
+    assert.equal(e.tradePlayerIdentity(name,row.pos),e.tradePlayerIdentity(key,row.pos));
+    const current=e.playerValueByKey(key);
+    assert.equal(e.addPlayerAsset('A',name,row.pos,row.age,row.role),true);
+    assert.equal(e.state.A[0].value,current);
+    assert.equal(e.addPlayerAsset('B',key,row.pos,row.age,row.role),false);
+    assert.equal(e.savedTradePlayerQuoteIsStale({...e.state.A[0],name,value:current+1}),true);
+    assert.equal(e.state.A[0].value,current);
+    e.state.A.length=0;e.state.B.length=0;
+  }
+  e.PLAYER_DB['kevin coleman jr'].fv_age_sleeper_id='99999';
+  e.PLAYER_DB['zonovan knight'].pos='WR';
+  assert.equal(e.tradePlayerAliasKey('kevin coleman'),null);
+  assert.equal(e.tradePlayerAliasKey('bam knight'),null);
+  assert.equal(e.addPlayerAsset('A','Kevin Coleman','WR',23,'Starter'),false);
+  assert.equal(e.addPlayerAsset('A','Bam Knight','RB',25,'Depth'),false);
 });
