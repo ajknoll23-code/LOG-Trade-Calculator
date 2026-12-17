@@ -52,7 +52,29 @@ for(const scope of ['personal','league']){
   merge(scope,other,time);
   expect(PLAYER_DB['fixture other'].age,31); // Never a blanket date-derived age policy.
 }
+// The additional identity proofs share an age-custody rule, not a
+// published price. Pin just the fixture's baseline age to its as-of date
+// so future age updates don't invalidate this historical custody test.
+const cases=[
+ ['teddye buchanan','Teddye Buchanan','12640','LB','LB','2002-10-03',24],
+ ['walter nolen','Walter Nolen III','12552','DL','DT','2003-10-14',23],
+ ['minkah fitzpatrick','Minkah Fitzpatrick','4963','DB','FS','1996-11-17',30],
+ ['montez sweat','Montez Sweat','6124','DL','DE','1996-09-04',30],
+ ['zach sieler','Zach Sieler','5297','DL','DT','1995-09-07',31],
+];
+for(const [k,name,id,pos,inputPos,dob,verifiedAge] of cases){
+  const reviewed=LOG_VERIFIED_NON_RB_DOB[k];
+  expect(JSON.stringify(reviewed),JSON.stringify([id,dob,pos]));
+  const baseline={...PLAYER_DB[k],age:verifiedAge,birth_date:dob,pos};
+  const stale=verifiedAge-1;
+  const dated={name,position:inputPos,fantasy_positions:[pos],player_id:id,birth_date:dob,age:stale,team:baseline.team};
+  expect(resolveSyncedRosterAge(dated,k,baseline,time),verifiedAge);
+  expect(resolveSyncedRosterAge({...dated,player_id:'1234567890'},k,baseline,time),stale);
+  expect(resolveSyncedRosterAge({...dated,name:'Unreviewed Alias'},k,baseline,time),stale);
+  expect(resolveSyncedRosterAge({...dated,birth_date:'2000-06-03'},k,baseline,time),stale);
+  expect(resolveSyncedRosterAge(dated,k,baseline,undefined),stale);
+}
 Date.now=clock;
-console.log('PASS personal and league roster merges: reviewed age conflict only, dated UTC evidence, unrelated and what-if ages unchanged');
+console.log('PASS exact roster age custody and stale, mismatched and future input controls');
 `;
 vm.runInNewContext(inline.split(startup)[0]+suite,{assert,console},{timeout:10000});
