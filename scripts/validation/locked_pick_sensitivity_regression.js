@@ -89,9 +89,13 @@ assert(tradeRobustnessPickEnvelope(future).range_high > future.value);
 expect(tradeRobustnessPickEnvelope(exact('A',final,5,1)),null);
 reset();
 exact('A',final,1,1);
-state.B=[{type:'player',name:'Fixture Player',value:early.value*.8,pos:'WR'}];
+// Synthetic player is identity-backed in this VM; the production
+// calculator has no Fixture Player record. A pick-envelope test must not
+// rely on a same-price evidence row with no person/position proof.
+PLAYER_DB['fixture player']={pos:'WR',age:25,role:'Starter',fv_age_sleeper_id:'99904'};
+state.B=[{type:'player',name:'Fixture Player',value:early.value*.8,pos:'WR',quoteSleeperId:'99904'}];
 VALUE_UNCERTAINTY={range_semantics:'sensitivity_envelope_v1_not_probability_interval',players:{
-  'fixture player':{center_value:state.B[0].value,range_low:early.value*.7,
+  'fixture player':{center_value:state.B[0].value,pos:'WR',sleeper_id:'99904',range_low:early.value*.7,
   range_high:early.value*1.2,relative_half_width:.4}}};
 expect(tradeRobustnessAssessment().outcome,'flipped_direction');
 expect(tradeRobustnessAssessment().witness.point.A[0],early.value);
