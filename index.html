@@ -10912,19 +10912,10 @@ function valueUncertaintyRangeHTML(name, centerValue){
   return `<div class="asset-range tier-${escapeHtml(tierClass)}" title="${escapeHtml(tooltip)}">Fund. range ${Number(row.range_low).toLocaleString()}–${Number(row.range_high).toLocaleString()} · ${escapeHtml(tier)}</div>`;
 }
 
-/* TRADE_ROBUSTNESS_V1_UI_SHADOW
-   Display-only sensitivity diagnostic.
-
-   It does NOT change Fundamental Value, Market Value, Package Adjustment,
-   Team Utility, or the production Trade Verdict.
-
-   For a directional live verdict, every player on the currently favored
-   side is moved to the LOW end of the existing Value Uncertainty sensitivity
-   envelope and every player on the other side is moved to the HIGH end.
-   The actual production tradeVerdictTotals() function is then rerun, so live
-   Package Adjustment behavior is recomputed under the adverse corner.
-
-   This is NOT a probability or confidence interval. */
+/* TRADE_ROBUSTNESS_V2_CONSERVATIVE_PROOF
+   Display-only diagnostic. Certified only by conservative bounds over the
+   complete sensitivity ranges. Sampled outcomes can disprove, never prove.
+   No changes to player/pick values, package math, or the live trade verdict. */
 function tradeRobustnessVerdictClass(totals){
   const a = Number(totals && totals.A);
   const b = Number(totals && totals.B);
@@ -10999,179 +10990,203 @@ function tradeRobustnessPickEnvelope(asset){
   };
 }
 
-function tradeRobustnessAssessment(){
-  if(!state.A.length || !state.B.length){
-    return {status:'unavailable', reason:'incomplete_trade'};
+function tradeRobustnessPossibleTarget(box) {
+  const cfg = PACKAGE_ADJUSTMENT_PRODUCTION_V1;
+  if (!cfg.enabled || [...box.A, ...box.B].some(({asset}) =>
+    asset.type !== 'player' || !cfg.supportedPlayerPositions.includes(String(asset.pos || '').toUpperCase()))) return null;
+  if (box.A.length === 1 && box.B.length >= 2) return 'A';
+  if (box.B.length === 1 && box.A.length >= 2) return 'B';
+  return null;
+}
+
+function tradeRobustnessGuaranteedTwoPieceMultiplier(target, pieces) {
+  // Otherwise zero premium is a valid lower bound. Prove complete two-piece
+  // eligibility by checking extremal shares, not just the standard corner.
+  const cfg = PACKAGE_ADJUSTMENT_PRODUCTION_V1;
+  if (pieces.length !== 2 || pieces.some(r =>
+    r.high >= target.low || r.low < target.high * cfg.meaningfulPieceMinTargetShare)) return 1;
+  const [a,b] = pieces;
+  const s0 = a.low / (a.low + b.high), s1 = a.high / (a.high + b.low);
+  const lo = s0 <= .5 && s1 >= .5 ? .5 : Math.min(Math.max(s0,1-s0), Math.max(s1,1-s1));
+  const hi = Math.max(s1,1-s0);
+  const v3 = cfg.size2CompositionEnvelope, v5 = cfg.size2V5CompositionOverlay;
+  const eps = 1e-10; // Fail closed near exact eligibility boundaries.
+  const inV3 = lo >= Math.max(v3.largestMin,1-v3.smallestMax)+eps &&
+    hi <= Math.min(v3.largestMax,1-v3.smallestMin)-eps;
+  const inV5 = lo > v5.largestShareMinExclusive+eps && hi < v5.largestShareMaxInclusive-eps;
+  if (!inV3 && !inV5) return 1;
+  const interior = cfg.size2ReferencePoints.filter(p => target.low <= p.targetFv && p.targetFv <= target.high);
+  return Math.min(packageAdjustmentSize2Multiplier(target.low),
+    packageAdjustmentSize2Multiplier(target.high), ...interior.map(p => p.ratio));
+}
+
+function tradeRobustnessCertificate(box, favored) {
+  const other = favored === 'A' ? 'B' : 'A';
+  let lower = box[favored].reduce((s,r) => s+r.low,0);
+  let upper = box[other].reduce((s,r) => s+r.high,0);
+  const target = tradeRobustnessPossibleTarget(box);
+  if (target === favored) {
+    lower *= tradeRobustnessGuaranteedTwoPieceMultiplier(box[target][0],box[other]);
+  } else if (target) {
+    const cfg = PACKAGE_ADJUSTMENT_PRODUCTION_V1;
+    const cap2 = Math.max(...cfg.size2ReferencePoints.map(p => p.ratio)) *
+      Math.max(1,cfg.size2V5CompositionOverlay.factor55,cfg.size2V5CompositionOverlay.factor60);
+    // Hölder bounds the V6 L1/Lq ratio. Include the fixed V4 multiplier.
+    const cap3 = Math.max(cap2,cfg.size3Multiplier,Math.pow(3,1-1/cfg.size3V6Q));
+    upper *= box[favored].length === 2 ? cap2 : cap3;
   }
+  // Release rule uses the unchanged 7% directional threshold.
+  const certified = lower * .93 - upper > 1e-9 * Math.max(lower,upper,1);
+  return {lower,upper,certified};
+}
+
+function tradeRobustnessEvaluatePoint(rows, point) {
+  const savedA = state.A, savedB = state.B;
+  try {
+    const assets = side => rows[side].map(({asset},i) => ({...asset,value:point[side][i]}));
+    state.A = assets('A');
+    state.B = assets('B');
+    const totals = tradeVerdictTotals();
+    return {point,totals,verdict:tradeRobustnessVerdictClass(totals)};
+  } finally {
+    state.A = savedA;
+    state.B = savedB;
+  }
+}
+
+function tradeRobustnessWitness(box, favored) {
+  const other = favored === 'A' ? 'B' : 'A';
+  const point = (a,b) => ({A:box.A.map(r=>r[a]),B:box.B.map(r=>r[b])});
+  const seen = new Set();
+  const probe = p => {
+    const key = JSON.stringify(p);
+    if (seen.has(key)) return null;
+    seen.add(key);
+    const test = tradeRobustnessEvaluatePoint(box,p);
+    return test.verdict.label !== 'unavailable' && test.verdict.side !== favored ? test : null;
+  };
+  const adverse = favored === 'A' ? point('low','high') : point('high','low');
+  let failure = probe(adverse);
+  if (failure) return failure;
+  const rows = [...box.A,...box.B];
+  if (rows.length <= 8) {
+    for (let i = 0; i < 2**rows.length; i++) {
+      const values = rows.map((r,j) => (i & (1 << j)) ? r.high : r.low);
+      failure = probe({A:values.slice(0,box.A.length),B:values.slice(box.A.length)});
+      if (failure) return failure;
+    }
+  } else {
+    // At most 20 distinct trials (including adverse) for large trades.
+    // These can produce a witness, but can never certify a range.
+    for (const p of [point('low','low'),point('high','high'),
+      favored === 'A' ? point('high','low') : point('low','high')]) {
+      failure = probe(p);
+      if (failure) return failure;
+    }
+    for (const side of [favored,other]) {
+      for (let i=0;i<Math.min(8,box[side].length);i++) {
+        const p = {A:adverse.A.slice(),B:adverse.B.slice()};
+        p[side][i] = box[side][i][side===favored?'high':'low'];
+        failure = probe(p);
+        if (failure) return failure;
+      }
+    }
+  }
+  return null;
+}
+
+function tradeRobustnessAssessment(){
+  if (!state.A.length || !state.B.length) return {status:'unavailable',reason:'incomplete_trade'};
   const centerTotals = tradeVerdictTotals();
   const centerVerdict = tradeRobustnessVerdictClass(centerTotals);
-  if(!centerVerdict.side){
-    return {
-      status: centerVerdict.label === 'fair' ? 'center_fair' : 'unavailable',
-      centerTotals,
-      centerVerdict,
-    };
-  }
+  if (!centerVerdict.side) return {
+    status:centerVerdict.label === 'fair' ? 'center_fair' : 'unavailable',
+    centerTotals,centerVerdict,
+  };
 
-  const allAssets = [...(state.A || []), ...(state.B || [])];
-  if(
-    !allAssets.length ||
-    allAssets.some(a => a.type !== 'player' && a.type !== 'pick')
-  ){
-    return {
-      status:'unavailable',
-      reason:'supported_player_or_round_1_4_pick_assets_required',
-    };
-  }
-
-  const rowsByAsset = new Map();
-  let containsPick = false;
+  const box = {A:[],B:[]};
   const pickRounds = [];
-
-  for(const asset of allAssets){
-    let row = null;
-
-    if(asset.type === 'player'){
-      row = valueUncertaintyForPlayer(asset.name, asset.value);
-      if(!row){
-        return {
-          status:'unavailable',
-          reason:'missing_or_stale_player_uncertainty',
-        };
+  for (const side of ['A','B']) {
+    for (const asset of state[side]) {
+      if (asset.type !== 'player' && asset.type !== 'pick') {
+        return {status:'unavailable',reason:'supported_player_or_round_1_4_pick_assets_required'};
       }
-    } else {
-      row = tradeRobustnessPickEnvelope(asset);
-      if(!row){
-        return {
-          status:'unavailable',
-          reason:'unsupported_or_stale_pick_sensitivity',
-        };
+      const row = asset.type === 'player' ? valueUncertaintyForPlayer(asset.name,asset.value) :
+        tradeRobustnessPickEnvelope(asset);
+      if (!row) return {status:'unavailable',reason:asset.type === 'player' ?
+        'missing_or_stale_player_uncertainty' : 'unsupported_or_stale_pick_sensitivity'};
+      const low=Number(row.range_low), high=Number(row.range_high), center=Number(asset.value);
+      if (![low,high,center].every(Number.isFinite) || low < 0 || center <= 0 || low > center || high < center) {
+        return {status:'unavailable',reason:'invalid_sensitivity_range'};
       }
-      containsPick = true;
-      pickRounds.push(Number(row.round));
-    }
-
-    rowsByAsset.set(asset, row);
-  }
-
-  const favoredSide = centerVerdict.side;
-  const otherSide = favoredSide === 'A' ? 'B' : 'A';
-  const originalValues = allAssets.map(asset => [asset, asset.value]);
-
-  let adverseTotals;
-  try{
-    for(const asset of state[favoredSide] || []){
-      asset.value = Number(rowsByAsset.get(asset).range_low);
-    }
-    for(const asset of state[otherSide] || []){
-      asset.value = Number(rowsByAsset.get(asset).range_high);
-    }
-    adverseTotals = tradeVerdictTotals();
-  } finally {
-    for(const [asset, value] of originalValues){
-      asset.value = value;
+      if (asset.type === 'pick') pickRounds.push(Number(row.round));
+      box[side].push({asset,low,high});
     }
   }
 
-  const adverseVerdict = tradeRobustnessVerdictClass(adverseTotals);
-  const robust = adverseVerdict.side === favoredSide;
-  let outcome = 'robust';
-  if(!robust){
-    outcome = adverseVerdict.side
-      ? 'flipped_direction'
-      : 'softened_to_fair';
-  }
-
+  const favoredSide=centerVerdict.side;
+  const proof=tradeRobustnessCertificate(box,favoredSide);
+  const witness=proof.certified ? null : tradeRobustnessWitness(box,favoredSide);
+  const outcome=proof.certified ? 'robust' : witness
+    ? (witness.verdict.side ? 'flipped_direction' : 'softened_to_fair')
+    : 'unproven';
   return {
-    status:'evaluated',
-    favoredSide,
-    outcome,
-    robust,
-    containsPick,
-    pickRounds:[...new Set(pickRounds)].sort((a,b) => a-b),
-    sensitivityMode:containsPick
-      ? 'player_and_draft_slot'
-      : 'player_only',
-    centerTotals,
-    centerVerdict,
-    adverseTotals,
-    adverseVerdict,
+    status:'evaluated',favoredSide,outcome,robust:proof.certified,proof,witness,
+    containsPick:pickRounds.length>0,pickRounds:[...new Set(pickRounds)].sort((a,b)=>a-b),
+    sensitivityMode:pickRounds.length ? 'player_and_draft_slot' : 'player_only',
+    centerTotals,centerVerdict,
   };
 }
 
-
-
-
 function renderTradeRobustness(){
-  const anchor =
-    document.getElementById('verdictThreshold') ||
-    document.getElementById('verdictSub');
-  if(!anchor) return;
-
-  let el = document.getElementById('tradeRobustnessLine');
-  if(!el){
-    el = document.createElement('div');
-    el.id = 'tradeRobustnessLine';
+  const anchor=document.getElementById('verdictThreshold') || document.getElementById('verdictSub');
+  if (!anchor) return;
+  let el=document.getElementById('tradeRobustnessLine');
+  if (!el) {
+    el=document.createElement('div');
+    el.id='tradeRobustnessLine';
     el.setAttribute('aria-live','polite');
-    anchor.insertAdjacentElement('afterend', el);
+    anchor.insertAdjacentElement('afterend',el);
   }
-
-  const result = tradeRobustnessAssessment();
-  if(!result || result.status !== 'evaluated'){
-    el.style.display = 'none';
-    el.innerHTML = '';
+  const r=tradeRobustnessAssessment();
+  if (!r || r.status !== 'evaluated') {
+    el.style.display='none';
+    el.innerHTML='';
     return;
   }
-
-  el.style.display = 'block';
-  const a = Math.round(Number(result.adverseTotals.A) || 0).toLocaleString();
-  const b = Math.round(Number(result.adverseTotals.B) || 0).toLocaleString();
-  const containsPick = Boolean(result.containsPick);
-  const tooltip = containsPick
-    ? (
-        'Deterministic player-value + draft-slot sensitivity stress test — NOT a probability or confidence interval. ' +
-        'Players use their stored sensitivity-envelope extremes; eligible Round 1–4 picks use the late-to-early ' +
-        'slot range for the same round and year. The live Trade Verdict and Package Adjustment are then rerun.'
-      )
-    : (
-        'Deterministic sensitivity-envelope stress test — NOT a probability or confidence interval. ' +
-        'Favored-side players are moved to their stored low values, the other side to stored highs, ' +
-        'then the live Trade Verdict and Package Adjustment are rerun.'
-      );
-
-  let stateClass = 'is-fragile';
-  let icon = '!';
-  let label = 'Sensitivity Fragile';
-  let mainCopy = '';
-
-  if(result.robust){
-    stateClass = 'is-robust';
-    icon = '✓';
-    label = 'Sensitivity Robust';
-    mainCopy = `Side ${escapeHtml(result.favoredSide || '?')} remains favored in the adverse case`;
-  } else if(result.outcome === 'softened_to_fair'){
-    mainCopy = 'Adverse case becomes Fair Trade';
-  } else {
-    const flipped = result.adverseVerdict && result.adverseVerdict.side;
-    mainCopy = `Adverse case favors Side ${escapeHtml(flipped || '?')}`;
+  el.style.display='block';
+  const scope=r.containsPick ? 'Player-value and draft-slot ranges.' : 'Player-value ranges.';
+  const tooltip=scope+' Robust requires a worst-case proof. Tested outcomes can show fragility, not prove robustness. Not a probability.';
+  const fmt=n=>Math.round(n).toLocaleString();
+  let stateClass='is-unproven',icon='?',label='Sensitivity Unproven';
+  let detail='No tested scenario changed the verdict. The full range could not be certified.';
+  let evidence='';
+  if (r.robust) {
+    stateClass='is-robust';icon='✓';label='Sensitivity Robust';
+    detail='Side '+r.favoredSide+' stays favored across the full range.';
+  } else if (r.witness) {
+    stateClass='is-fragile';icon='!';label='Sensitivity Fragile';
+    detail=r.witness.verdict.side ? 'One scenario favors Side '+r.witness.verdict.side+'.' :
+      'One scenario makes the trade fair.';
+    evidence='A '+fmt(r.witness.totals.A)+' / B '+fmt(r.witness.totals.B);
+    if (r.centerTotals.packageAdjustment && !r.witness.totals.packageAdjustment) {
+      evidence+=' · package adjustment no longer applies';
+    }
   }
-
-  const modeSuffix = containsPick ? ' · draft-slot stress' : '';
-
-  el.innerHTML = `
+  const mode=r.containsPick ? 'Includes draft-slot ranges' : '';
+  el.innerHTML=`
     <div class="trade-robustness-card ${stateClass}" title="${escapeHtml(tooltip)}">
       <div class="trade-robustness-badge">
         <span class="trade-robustness-badge-icon" aria-hidden="true">${icon}</span>
         <span>${label}</span>
       </div>
       <div class="trade-robustness-copy">
-        <span class="trade-robustness-copy-main">${mainCopy}</span>
-        <span class="trade-robustness-copy-values">A ${a} / B ${b}${modeSuffix}</span>
+        <span class="trade-robustness-copy-main">${escapeHtml(detail)}</span>
+        ${evidence || mode ? `<span class="trade-robustness-copy-values">${escapeHtml([evidence,mode].filter(Boolean).join(' · '))}</span>` : ''}
       </div>
     </div>
   `;
 }
-
 
 
 function syncValueUncertaintyFromGitHub(){
