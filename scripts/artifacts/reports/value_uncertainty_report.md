@@ -57,3 +57,4 @@ Policy SHA256: `bafc53164f6d98448965c5d0b531b14be31a3d744f0e4a44d6cdac71b6c05247
 - Injury status is not converted into an unvalidated point-value penalty.
 - Missing-source imputation comes from observed position-cohort dispersion.
 - The envelope will only receive a probability label after out-of-sample calibration supports one.
+- The exported ranges use projection disagreement without publishing individual provider projections.
