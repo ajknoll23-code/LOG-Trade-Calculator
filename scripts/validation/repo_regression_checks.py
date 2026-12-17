@@ -835,6 +835,15 @@ def check_trade_quote_evidence_labels():
     )
 
 
+def check_trade_result_and_uncertainty():
+    subprocess.run(
+        ['node', '--test',
+         str(SCRIPT_DIR / 'trade_result_display.test.cjs'),
+         str(SCRIPT_DIR / 'trade_robustness_v2.test.cjs')],
+        cwd=REPO_ROOT, check=True,
+    )
+
+
 def check_targeted_trade_release_gate():
     subprocess.run(
         [sys.executable, '-m', 'unittest', 'discover', '-s',
@@ -864,6 +873,7 @@ def main():
         check_roster_quote_provenance,
         check_forward_log_scoring_receipts,
         check_trade_quote_evidence_labels,
+        check_trade_result_and_uncertainty,
         check_targeted_trade_release_gate,
         check_index_js_syntax,
     ]

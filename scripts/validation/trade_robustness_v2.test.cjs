@@ -24,7 +24,8 @@ const pricing=segment('const PICK_BASE =','/* Real pick ownership');
 const pkg=segment('function sideTotal(side){','function renderPackageAdjustment(')
   .replace('function tradeVerdictTotals(){','function tradeVerdictTotals(){ countVerdict();');
 const robustness=segment('function tradeRobustnessVerdictClass(','function syncValueUncertaintyFromGitHub(');
-const api=new Script(pricing+pkg+robustness+
+const finalSeason=segment('const DRAFT_SLOT_FINAL_REGULAR_SEASON =','\n');
+const api=new Script(pricing+finalSeason+';\n'+pkg+robustness+
   '\nthis.api={tradeRobustnessAssessment,renderTradeRobustness,pickValue};').runInNewContext(stubs);
 const player=(name,value,low,high)=>{
   if(low!==undefined)ranges.set(name,{range_low:low,range_high:high});
