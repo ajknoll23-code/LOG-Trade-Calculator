@@ -815,6 +815,11 @@ def check_index_js_syntax():
     print("PASS index.html inline JavaScript syntax")
 
 
+def check_roster_quote_provenance():
+    subprocess.run(["node", "--test", str(SCRIPT_DIR / "trade_roster_price_provenance.test.cjs")],
+                   cwd=REPO_ROOT, check=True)
+
+
 def main():
     checks = [
         check_snapshot_parity,
@@ -833,6 +838,7 @@ def main():
         check_package_adjustment_live.validate,
         check_package_sampling_contract,
         check_saved_trade_player_quotes,
+        check_roster_quote_provenance,
         check_index_js_syntax,
     ]
     for check in checks:
