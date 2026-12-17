@@ -5738,6 +5738,8 @@ let TRADED_PICKS = [
 
 const DRAFT_PICKS_SYNC_URL = 'https://raw.githubusercontent.com/ajknoll23-code/LOG-Trade-Calculator/refs/heads/main/data/draft_picks.json';
 let DRAFT_PICKS_LAST_SYNCED = null;
+let DRAFT_PICKS_ACCEPTED_AT = null;
+let DRAFT_PICKS_SYNC_IN_FLIGHT = null;
 let draftPickFeedState = 'loading';
 const DRAFT_PICK_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 const DRAFT_PICK_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
@@ -5890,9 +5892,11 @@ function normalizeLiveTradedPicks(rows){
 }
 
 function syncDraftPicksFromGitHub(){
+  if(DRAFT_PICKS_SYNC_IN_FLIGHT) return DRAFT_PICKS_SYNC_IN_FLIGHT;
   draftPickFeedState = 'loading';
+  render();
   const url = `${DRAFT_PICKS_SYNC_URL}?v=${Date.now()}`;
-  return fetch(url, {cache:'no-store'})
+  DRAFT_PICKS_SYNC_IN_FLIGHT = fetch(url, {cache:'no-store'})
     .then(r => {
       if(!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
@@ -5905,12 +5909,18 @@ function syncDraftPicksFromGitHub(){
          stamped * 1000 > now + DRAFT_PICK_FUTURE_TOLERANCE_MS){
         throw new Error('invalid or missing pick snapshot timestamp');
       }
+      if(DRAFT_PICKS_ACCEPTED_AT !== null && stamped < DRAFT_PICKS_ACCEPTED_AT){
+        throw new Error('pick snapshots arrived out of date');
+      }
       DRAFT_PICKS_LAST_SYNCED = stamped;
       if(now - stamped * 1000 > DRAFT_PICK_MAX_AGE_MS){
         draftPickFeedState = 'stale';
         return null;
       }
-      TRADED_PICKS.splice(0, TRADED_PICKS.length, ...rows);
+      if(DRAFT_PICKS_ACCEPTED_AT !== stamped){
+        TRADED_PICKS.splice(0, TRADED_PICKS.length, ...rows);
+        DRAFT_PICKS_ACCEPTED_AT = stamped;
+      }
       draftPickFeedState = 'fresh';
       return rows.length;
     })
@@ -5919,10 +5929,11 @@ function syncDraftPicksFromGitHub(){
       console.warn('Pick ownership snapshot unavailable:', err);
       return null;
     })
-    .then(result => {
+    .finally(() => {
+      DRAFT_PICKS_SYNC_IN_FLIGHT = null;
       render();
-      return result;
     });
+  return DRAFT_PICKS_SYNC_IN_FLIGHT;
 }
 
 function exactPickKey(season, round, originalRosterId){
@@ -12015,14 +12026,37 @@ function addPickAsset(side, year, round, slot){
   return true;
 }
 
-function exactPickOwnerGroups(){
-  if(!draftPickOwnershipVerified()) return [];
+function exactPickKnownRosterIds(){
+  if(!draftPickOwnershipVerified()) return null;
   const ids = Object.keys(LEAGUE_ROSTERS).map(Number);
-  if(ids.length !== 12 || ids.some(id => !Number.isSafeInteger(id) || id < 1)) return [];
+  if(ids.length !== 12 || new Set(ids).size !== 12 ||
+      ids.some(id => !Number.isSafeInteger(id) || id < 1 || id > 12)) return null;
   const known = new Set(ids);
   if(TRADED_PICKS.some(t => PICK_SEASONS.includes(t.season) &&
-    (!known.has(t.roster_id) || !known.has(t.owner_id)))) return [];
-  return ids.map(id => {
+    (!known.has(t.roster_id) || !known.has(t.owner_id)))) return null;
+  return known;
+}
+
+function savedExactPickNewOwner(asset){
+  if(asset?.type !== 'pick' || !asset.pickKey ||
+      !Number.isFinite(asset.pickSnapshotAt) || !Number.isFinite(DRAFT_PICKS_LAST_SYNCED) ||
+      DRAFT_PICKS_LAST_SYNCED <= asset.pickSnapshotAt) return null;
+  const known = exactPickKnownRosterIds();
+  const original = asset.originalRosterId;
+  const previous = asset.currentOwnerId;
+  const [season,roundText] = String(asset.pickKey).split(':');
+  const round = Number(roundText);
+  if(!known?.has(original) || !known.has(previous) || !PICK_SEASONS.includes(season) ||
+      !PICK_ROUNDS.includes(round) || asset.pickKey !== exactPickKey(season,round,original)) return null;
+  const trade = TRADED_PICKS.find(t => t.season === season && t.round === round && t.roster_id === original);
+  const current = trade ? trade.owner_id : original;
+  return previous === current ? null : (LEAGUE_ROSTERS[current].team_name || `Team ${current}`);
+}
+
+function exactPickOwnerGroups(){
+  const known = exactPickKnownRosterIds();
+  if(!known) return [];
+  return [...known].map(id => {
     const owner = LEAGUE_ROSTERS[id].team_name || `Team ${id}`;
     const picks = computeTeamPicks(id).map(pick => ({
       ...pick, owner,
@@ -12059,9 +12093,11 @@ function addExactPickAsset(side, pickKey){
 
 function exactPickFormHTML(side){
   const groups = exactPickOwnerGroups();
+  const checking = draftPickFeedState === 'loading';
+  const recheck = `<button class="tab-btn exact-pick-refresh" type="button" onclick="syncDraftPicksFromGitHub()"${checking ? ' disabled' : ''}>${checking ? 'Checking pick ownership…' : 'Recheck pick ownership'}</button>`;
   if(!groups.length) {
     const why = draftPickOwnershipVerified() ? 'League teams unavailable.' : 'Pick ownership unverified.';
-    return `<p class="trade-result-basis">League picks unavailable · ${why}</p>`;
+    return `<p class="trade-result-basis">League picks unavailable · ${why}</p>${recheck}`;
   }
   const grouped = groups.map(({owner,picks}) =>
     `<optgroup label="${escapeHtml(owner)}">${picks.map(p =>
@@ -12072,6 +12108,7 @@ function exactPickFormHTML(side){
     <select id="exactPick-${side}"><option value="">Select a league pick</option>${grouped}</select>
     <button class="add-btn exact-pick-submit" type="button" onclick="return submitExactPick('${side}')">Add League Pick</button>
     <span id="exactPickNotice-${side}" class="trade-result-basis" role="status"></span>
+    ${recheck}
   </div>`;
 }
 
@@ -12721,6 +12758,7 @@ function assetRowHTML(side, a){
   const tag = a.type === 'player' ? (a.dataDriven ? ' · <span style="color:var(--green)">data</span>' : ' · <span style="color:var(--text-dim)">est.</span>') : '';
   const inj = a.type === 'player' ? injuryBadge(a.injury) : '';
   const savedQuoteChanged = savedTradePlayerQuoteIsStale(a);
+  const newPickOwner = savedExactPickNewOwner(a);
   const meta = a.type === 'player' ? `${escapeHtml(a.pos)} · Age ${escapeHtml(a.quoteDisplayAge ?? displayPlayerAge(a.pos, a.age, a.name))} · FV role input: ${escapeHtml(a.role)}${logR1RoleBandInlineHTML(a.name, a.pos)}${tag}${inj}` : a.pickKey
     ? `via ${escapeHtml(a.pickOrigin)} · owned by ${escapeHtml(a.pickOwner)} at add time${a.pickKey.startsWith(DRAFT_SLOT_FINAL_REGULAR_SEASON + ':') ? ' · final regular-season tier' : ''}`
     : 'Hypothetical draft pick';
@@ -12738,6 +12776,7 @@ function assetRowHTML(side, a){
         <div class="asset-title">${escapeHtml(a.name)}${confBadge}</div>
         <div class="asset-meta">${meta}</div>
         ${savedQuoteChanged ? '<div class="asset-market" style="color:var(--amber);">Saved FV · roster quote changed</div>' : ''}
+        ${newPickOwner ? `<div class="asset-market" style="color:var(--amber);">Pick now held by ${escapeHtml(newPickOwner)} · saved FV unchanged</div>` : ''}
       </div>
       <div class="asset-right">
         <div class="asset-value-stack">
