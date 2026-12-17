@@ -32,6 +32,7 @@ import hashlib
 import json
 import math
 import re
+import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,6 +59,27 @@ PROJECTION_RE = re.compile(
 APPLIES_SEASON_RE = re.compile(
     r"let\s+DRAFT_SLOT_APPLIES_TO_SEASON\s*=\s*['\"](\d{4})['\"]\s*;"
 )
+
+
+# Reviewed final regular-season basis for this LOG rookie draft only.
+# Pin the exact source; later roster syncs must not change these tiers.
+FINAL_LOG_DRAFT_LOCK = {
+    "league_id": "1326679131051532288",
+    "source_season": "2026",
+    "draft_season": "2027",
+    "projection_as_of_date": "2026-12-16",
+    "regular_season_decisions_per_roster": 28,
+    "source_git_commit": "6f674d88fc1f75c1b3074a227859bdd676f4123e",
+    "source_rosters_sha256": "0510dd39cee23086b42b7cc2c824873739738cd6e8f643adf7c7adaf8a37646e",
+}
+FINAL_LOG_DRAFT_LOCKED_ARTIFACT_SHA256 = "588ebbf6a337425707f62f8ab0f2ab520c0eb0d7903653a3069e0fd9739095f8"
+FINAL_LOCK_PRESERVED = 3
+
+def final_draft_lock(config: dict[str, Any]) -> dict[str, Any] | None:
+    return FINAL_LOG_DRAFT_LOCK if (
+        str(config.get("league_id", "")) == FINAL_LOG_DRAFT_LOCK["league_id"] and
+        str(config.get("season", "")) == FINAL_LOG_DRAFT_LOCK["source_season"]
+    ) else None
 
 @dataclass(frozen=True)
 class Standing:
@@ -465,15 +487,38 @@ def main() -> None:
         run_selftest()
         return
 
-    rosters_payload, config = load_inputs(
-        args.rosters,
-        args.config,
-    )
-    result = build_projection(
-        rosters_payload,
-        config,
-        args.rosters,
-    )
+    # Check the scoped lock before parsing rolling roster content. The
+    # scheduled refresh may still update roster data and pick ownership;
+    # it cannot re-bake the released final regular-season tier snapshot.
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    lock = final_draft_lock(config)
+    if lock and file_sha256(args.rosters) != lock["source_rosters_sha256"]:
+        if (not args.output.is_file() or
+                file_sha256(args.output) != FINAL_LOG_DRAFT_LOCKED_ARTIFACT_SHA256):
+            raise RuntimeError("Locked 2027 LOG projection missing or changed. Recover the pinned receipt.")
+        current = args.index.read_text(encoding="utf-8")
+        receipt = json.loads(args.output.read_text(encoding="utf-8"))
+        mapping = {int(k): v for k, v in receipt["projection_by_roster_id"].items()}
+        if (extract_applies_season(current) != lock["draft_season"] or
+                LAST_UPDATED_RE.findall(current) != [
+                    f"const DRAFT_SLOT_LAST_UPDATED = '{lock['projection_as_of_date']}';"
+                ] or PROJECTION_RE.findall(current) != [format_projection_js(mapping)]):
+            raise RuntimeError("Index does not match the locked 2027 LOG tier receipt.")
+        print("Preserved locked 2027 LOG tiers from the final regular-season standings.")
+        sys.exit(FINAL_LOCK_PRESERVED)
+
+    rosters_payload, config = load_inputs(args.rosters, args.config)
+    result = build_projection(rosters_payload, config, args.rosters)
+    if lock:
+        if (result["league_id"] != lock["league_id"] or
+                result["projection_as_of_date"] != lock["projection_as_of_date"] or
+                result["draft_season"] != lock["draft_season"] or
+                any(row["games_played"] != lock["regular_season_decisions_per_roster"]
+                    for row in result["standings_worst_to_best"])):
+            raise RuntimeError("Pinned 2027 LOG roster snapshot failed final regular-season validation.")
+        result["final_regular_season_lock"] = lock
+        result["source"]["league_rosters_path"] = "data/league_rosters.json"
+
 
     current_index = args.index.read_text(encoding="utf-8")
     actual_applies = extract_applies_season(current_index)
@@ -483,11 +528,11 @@ def main() -> None:
             f"{actual_applies} vs {result['draft_season']}"
         )
 
+    encoded = (json.dumps(result, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    if lock and hashlib.sha256(encoded).hexdigest() != FINAL_LOG_DRAFT_LOCKED_ARTIFACT_SHA256:
+        raise RuntimeError("Pinned 2027 LOG receipt output no longer matches its reviewed hash.")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps(result, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
+    args.output.write_bytes(encoded)
 
     if args.write_index:
         mapping = {
