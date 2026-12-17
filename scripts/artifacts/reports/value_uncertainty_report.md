@@ -29,18 +29,18 @@ Policy SHA256: `bafc53164f6d98448965c5d0b531b14be31a3d744f0e4a44d6cdac71b6c05247
 
 | Player | Pos | Center | Low | High | Half-width | Tier |
 |---|---|---:|---:|---:|---:|---|
-| deshon elliott | DB | 2750 | 0 | 5500 | 100.0% | very_high |
+| deshon elliott | DB | 2711 | 0 | 5422 | 100.0% | very_high |
 | jameis winston | QB | 1086 | 0 | 2172 | 100.0% | very_high |
 | tyrel dodson | LB | 4295 | 0 | 8590 | 100.0% | very_high |
-| adam randall | RB | 944 | 17 | 1871 | 98.2% | very_high |
+| adam randall | RB | 945 | 17 | 1873 | 98.2% | very_high |
 | anthony richardson | QB | 879 | 17 | 1741 | 98.0% | very_high |
-| malik nabers | WR | 4083 | 161 | 8005 | 96.1% | very_high |
+| malik nabers | WR | 4042 | 159 | 7925 | 96.1% | very_high |
 | eli heidenreich | RB | 1077 | 61 | 2093 | 94.4% | very_high |
-| jj mccarthy | QB | 813 | 50 | 1576 | 93.8% | very_high |
+| jj mccarthy | QB | 854 | 53 | 1655 | 93.8% | very_high |
 | tommy devito | QB | 1573 | 109 | 3037 | 93.1% | very_high |
 | brashard smith | RB | 739 | 70 | 1408 | 90.6% | very_high |
 | will johnson | DB | 2222 | 268 | 4176 | 87.9% | very_high |
-| dezhaun stribling | WR | 2190 | 284 | 4096 | 87.0% | very_high |
+| dezhaun stribling | WR | 2337 | 303 | 4371 | 87.0% | very_high |
 | jordan james | RB | 817 | 106 | 1528 | 87.0% | very_high |
 | nick bosa | DL | 3823 | 553 | 7093 | 85.5% | very_high |
 | alec pierce | WR | 4405 | 689 | 8121 | 84.4% | very_high |

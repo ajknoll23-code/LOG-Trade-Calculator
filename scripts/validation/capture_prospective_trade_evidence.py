@@ -157,6 +157,9 @@ def load_fv():
     if "const LOG_VERIFIED_NON_RB_DOB =" in INDEX.read_text(encoding="utf-8"):
         import snapshot_values
         cfg = snapshot_values.load_from_html(INDEX)
+        vintage = cfg["non_rb_fv_as_of"].isoformat()
+        if doc.get("non_rb_fv_as_of") != vintage:
+            raise RuntimeError("Non-RB FV vintage differs from uncertainty artifact; refresh before capture")
         current = snapshot_values.compute_all_values(cfg)
         stale = [key for key in cfg["verified_non_rb_dob"]
                  if key not in out or key not in current or
