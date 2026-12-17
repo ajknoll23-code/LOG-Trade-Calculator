@@ -778,6 +778,14 @@ def check_package_sampling_contract():
         "25/25 display balance, slot-bound transport, FV/candidate blind"
     )
 
+def check_saved_trade_player_quotes():
+    subprocess.run(
+        ["node", str(SCRIPT_DIR / "trade_saved_player_quote_regression.js"), str(INDEX)],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+
+
 def check_index_js_syntax():
     text = INDEX.read_text(encoding="utf-8")
     scripts = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S | re.I)
@@ -806,6 +814,7 @@ def main():
         check_team_utility_projection_runtime_invariants,
         check_package_adjustment_live.validate,
         check_package_sampling_contract,
+        check_saved_trade_player_quotes,
         check_index_js_syntax,
     ]
     for check in checks:
