@@ -18,7 +18,7 @@ function sourceFromPage(source) {
     return source.slice(a,b);
   };
   return needed('function sideTotal(side){','function renderPackageAdjustment(){') +
-    needed('function render(){\n  document.getElementById(\'myTeamToggle\')','function normalizeName(s){');
+    needed('function render(){','function normalizeName(s){');
 }
 
 function createFixture(source) {
@@ -35,7 +35,7 @@ function createFixture(source) {
     'renderNeedsPanel','renderKTC','renderPackageVote','renderFullRoster','renderFindTargets',
     'renderPositionLeaders','renderRosterStrength','sidePanelHTML','renderPackageAdjustment',
     'renderTradeRobustness','renderTradeImpact','cal09RenderVisibleTradeInjuryRisk',
-    'renderSensitivity','renderMauling'
+    'renderSensitivity','renderMauling','draftPickOwnershipNotice'
   ]) context[stub] = () => '';
   const runtime = new Script(sourceFromPage(source) + '\nthis.api={render,sideTotal,tradeVerdictTotals};')
     .runInNewContext(context);
