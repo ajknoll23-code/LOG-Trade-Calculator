@@ -732,6 +732,14 @@ def check_team_utility_projection_runtime_invariants():
 
 
 
+def check_saved_trade_player_quotes():
+    subprocess.run(
+        ["node", str(SCRIPT_DIR / "trade_saved_player_quote_regression.js"), str(INDEX)],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+
+
 def check_package_sampling_contract():
     text = INDEX.read_text(encoding="utf-8")
     start = text.index("function packageVoteSlotStorageKey(){")
@@ -815,6 +823,7 @@ def main():
         check_team_utility_projection_runtime_invariants,
         check_package_adjustment_live.validate,
         check_package_sampling_contract,
+        check_saved_trade_player_quotes,
         check_index_js_syntax,
     ]
     for check in checks:
