@@ -491,8 +491,6 @@ def build_records(
             "sleeper_id": sid,
             "signals": {
                 "projection_provider_count": provider_count,
-                "sleeper_projection_points": round(sp, 4) if sp is not None else None,
-                "fantasypros_projection_points": round(fp, 4) if fp is not None else None,
                 "provider_disagreement_component": round(provider_component, 6),
                 "provider_component_basis": provider_basis,
                 "history_games_2025": games,
@@ -775,6 +773,11 @@ def validate_payload(payload: dict[str, Any]) -> None:
         width = float(row["relative_half_width"])
         if not (0.0 <= width <= MAX_RELATIVE_HALF_WIDTH):
             raise RuntimeError(f"Invalid uncertainty width for {key}: {width}")
+        source_detail = row.get("signals")
+        if not isinstance(source_detail, dict):
+            raise RuntimeError(f"Missing sensitivity signals for {key}")
+        if {"sleeper_projection_points", "fantasypros_projection_points"} & source_detail.keys():
+            raise RuntimeError(f"Public sensitivity data contains per-provider point totals for {key}")
         if row.get("range_semantics") != RANGE_SEMANTICS:
             raise RuntimeError(f"Missing range semantics for {key}")
 
@@ -851,6 +854,7 @@ def render_report(payload: dict[str, Any]) -> str:
         "- Injury status is not converted into an unvalidated point-value penalty.",
         "- Missing-source imputation comes from observed position-cohort dispersion.",
         "- The envelope will only receive a probability label after out-of-sample calibration supports one.",
+        "- The exported ranges use projection disagreement without publishing individual provider projections.",
         "",
     ])
     return "\n".join(lines)
@@ -918,6 +922,8 @@ def run_selftest() -> None:
         model_values, model_to_sid, sleeper, fp, history, durability
     )
     assert len(players) == 16
+    direct_points_fields = {"fantasypros_projection_points", "sleeper_projection_points"}
+    assert all(not (direct_points_fields & row["signals"].keys()) for row in players.values())
     assert all(r["range_low"] <= r["center_value"] <= r["range_high"] for r in players.values())
     assert all(r["range_semantics"] == RANGE_SEMANTICS for r in players.values())
     assert set(r["uncertainty_tier"] for r in players.values()) == {
