@@ -193,22 +193,47 @@ def load_fv():
     return out
 
 
-def load_mv():
-    if not MV_PATH.exists():
+def valid_market_rows(doc, fundamental_values):
+    # Market is an optional, separate lens mapped to the FV distribution.
+    # Just like Trade Desk, admit a quote only at its exact recorded FV
+    # center. Never refresh, synthesize, or carry stale quotes forward.
+    if not isinstance(doc, dict) or doc.get("scale_semantics") != (
+        "league_rank_quantile_mapped_to_trade_desk_points_v1"
+    ):
         return {}
-    doc = read_json(MV_PATH)
-    rows = doc.get("players") or {}
+    rows = doc.get("players")
+    if not isinstance(rows, dict):
+        return {}
     out = {}
     for name, row in rows.items():
-        value = finite(row.get("market_value"))
-        if value is None:
+        if not isinstance(row, dict):
             continue
-        out[normalize_name(name)] = {
+        key = normalize_name(name)
+        captured_fundamental = finite((fundamental_values.get(key) or {}).get("fv"))
+        stored_fundamental = finite(row.get("fundamental_value"))
+        value = finite(row.get("market_value"))
+        if (captured_fundamental is None or captured_fundamental <= 0
+                or stored_fundamental != captured_fundamental
+                or value is None or value < 0
+                or isinstance(row.get("fundamental_value"), bool)
+                or isinstance(row.get("market_value"), bool)):
+            continue
+        out[key] = {
             "mv": value,
             "market_rank": row.get("market_rank"),
             "market_percentile": row.get("market_percentile"),
         }
     return out
+
+
+def load_mv(fundamental_values):
+    try:
+        doc = read_json(MV_PATH)
+    except (OSError, ValueError):
+        # FV capture and FV-only geometry are still valid without a usable
+        # Market Value artifact; newly received assets get mv=null.
+        return {}
+    return valid_market_rows(doc, fundamental_values)
 
 
 def parse_pick_policy():
@@ -383,7 +408,7 @@ def snapshot_payload():
     league_id = str(cfg["league_id"])
     cache = player_cache()
     fv = load_fv()
-    mv = load_mv()
+    mv = load_mv(fv)
     policy = parse_pick_policy()
     rosters = capture_rosters(league_id, cache)
 
@@ -734,6 +759,44 @@ def write_report(doc):
 
 
 def selftest():
+    fv = {"current": {"fv": 500}, "stale": {"fv": 520},
+          "negative": {"fv": 600}, "zero": {"fv": 100}, "missing": {"fv": 200},
+          "boolean": {"fv": 300}}
+    doc = {
+        "scale_semantics": "league_rank_quantile_mapped_to_trade_desk_points_v1",
+        "players": {
+            "Current": {"fundamental_value": 500, "market_value": 750,
+                        "market_rank": 1, "market_percentile": .95},
+            "Stale": {"fundamental_value": 500, "market_value": 700},
+            "Negative": {"fundamental_value": 600, "market_value": -1},
+            "Zero": {"fundamental_value": 100, "market_value": 0},
+            "Missing": {"market_value": 25},
+            "Unknown": {"fundamental_value": 100, "market_value": 25},
+            "Boolean": {"fundamental_value": 300, "market_value": False},
+            "Malformed": None,
+        },
+    }
+    assert valid_market_rows(doc, fv) == {
+        "current": {"mv": 750, "market_rank": 1, "market_percentile": .95},
+        "zero": {"mv": 0, "market_rank": None, "market_percentile": None},
+    }
+    assert not valid_market_rows({**doc, "scale_semantics": "broken"}, fv)
+    assert not valid_market_rows(None, fv)
+    assert not valid_market_rows({**doc, "players": []}, fv)
+
+    # Old snapshots remain self-contained; evaluation does not re-check
+    # their existing Market Value rows against today's FV or artifacts.
+    cache = {"100": {"full_name": "Stale"}}
+    txn = {"adds": {"100": 1}, "draft_picks": []}
+    prior = {"fundamental_values": fv, "market_values": {"stale": {"mv": 700}},
+             "pick_policy": {}}
+    fresh = {**prior, "market_values": valid_market_rows(doc, fv)}
+    old_assets, old_unresolved = side_assets(txn, 1, prior, cache)
+    new_assets, new_unresolved = side_assets(txn, 1, fresh, cache)
+    assert old_assets[0]["mv"] == 700 and new_assets[0]["mv"] is None
+    assert old_assets[0]["fv"] == new_assets[0]["fv"] == 520
+    assert not old_unresolved and not new_unresolved
+
     policy = {
         "pick_base": {
             1: {"early": 7500, "mid": 5854, "late": 5244},
