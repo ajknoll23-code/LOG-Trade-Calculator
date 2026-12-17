@@ -180,6 +180,10 @@ def live_js_values():
         _extract_const_object(text, "CAL22_LEGACY_MONOTONE_KEYS"),
         _extract_const_object(text, "PLAYER_DB"),
         _extract_const_object(text, "RB_BIRTH_DATE_DATA"),
+        (_extract_const_object(text, "LOG_VERIFIED_NON_RB_DOB")
+         if "const LOG_VERIFIED_NON_RB_DOB =" in text else ""),
+        (re.search(r"const LOG_NON_RB_FV_AS_OF = '[0-9-]+';", text).group(0)
+         if "const LOG_VERIFIED_NON_RB_DOB =" in text else ""),
         _extract_const_object(text, "CAL26_FV_OWNER_ANCHORS"),
         # QA21 is part of the deployed playerValue() dependency graph.
         # Include the live constant; never invent substitute pricing in tests.
