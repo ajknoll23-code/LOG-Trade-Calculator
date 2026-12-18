@@ -404,6 +404,24 @@ def check_trade_roster_and_feed_recovery():
     )
 
 
+def check_trade_build_and_quote_diagnostics():
+    tests = (
+        "trade_diagnostics_display.test.cjs",
+        "trade_feed_timeout.test.cjs",
+        "trade_research_scope.test.cjs",
+        "trade_what_if_age.test.cjs",
+        "trade_leader_redraw.test.cjs",
+        "trade_add_feedback.test.cjs",
+        "trade_evidence_missing_numbers.test.cjs",
+        "trade_roster_numeric_inputs.test.cjs",
+    )
+    subprocess.run(
+        ["node", "--test", *(str(SCRIPT_DIR / name) for name in tests)],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+
+
 def check_aliases_and_ktc_positions():
     # Package-research rows share the KTC Sheet transport but must never enter
     # normal Keep/Trade/Cut Bradley-Terry fitting. Keep this exact reserved
@@ -878,6 +896,7 @@ def main():
         check_team_identity,
         check_roster_strength_pick_custody,
         check_trade_roster_and_feed_recovery,
+        check_trade_build_and_quote_diagnostics,
         check_aliases_and_ktc_positions,
         check_trade_player_aliases,
         check_idp_v1_projection_invariants,
