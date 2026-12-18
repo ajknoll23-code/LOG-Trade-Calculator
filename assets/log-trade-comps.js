@@ -1,0 +1,209 @@
+/* Completed Sleeper receipts only. This section is independent of quote/valuation state. */
+(function () {
+  'use strict';
+  const PAGE_SIZE = 12;
+  const dateFormat = new Intl.DateTimeFormat('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'
+  });
+  const normalized = value => String(value ?? '').normalize('NFKD')
+    .replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const ordinal = n => n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : n + 'th';
+  const labelPick = p => `${p.season} ${ordinal(p.round)} · via roster #${p.original_roster_id}`;
+  function text(tag, value, className) {
+    const el = document.createElement(tag);
+    if (value != null) el.textContent = value;
+    if (className) el.className = className;
+    return el;
+  }
+  function labeled(labelText, input) {
+    const label = text('label', null);
+    label.append(text('span', labelText), input);
+    return label;
+  }
+  function option(select, value, label) { select.add(new Option(label, value)); }
+  function timeMs(value) {
+    return Number.isSafeInteger(value) && value >= Date.UTC(2020, 0, 1) &&
+      value <= Date.now() + 86400000 ? value : 0;
+  }
+  function hasInt(value, max) { return Number.isSafeInteger(value) && value > 0 && value <= max; }
+  function isObject(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+  function parseArchive(raw) {
+    if (!isObject(raw) || !Array.isArray(raw.seasons) || !raw.seasons.length ||
+        !Array.isArray(raw.trade_comps)) throw new Error('Invalid trade archive');
+    const seasons = new Map();
+    for (const season of raw.seasons) {
+      if (!isObject(season) || !/^20\d{2}$/.test(season.season) || seasons.has(season.season) ||
+          !Array.isArray(season.roster_positions) || !isObject(season.scoring_settings)) {
+        throw new Error('Invalid season format');
+      }
+      seasons.set(season.season, season);
+    }
+    const tradeIds = new Set();
+    const trades = raw.trade_comps.map(trade => {
+      if (!isObject(trade) || typeof trade.transaction_id !== 'string' ||
+          !/^\d+$/.test(trade.transaction_id) ||
+          !seasons.has(trade.league_season) || !hasInt(trade.week, 18) ||
+          !Array.isArray(trade.sides) || trade.sides.length < 2) {
+        throw new Error('Invalid trade receipt');
+      }
+      const key = trade.league_season + ':' + trade.transaction_id;
+      if (tradeIds.has(key)) throw new Error('Duplicate receipt');
+      tradeIds.add(key);
+      const rosters = new Set();
+      for (const side of trade.sides) {
+        if (!isObject(side) || !hasInt(side.roster_id, 100) || rosters.has(side.roster_id) ||
+            !Array.isArray(side.received_players) ||
+              !side.received_players.every(p => isObject(p) && typeof p.name === 'string' && !!p.name) ||
+            !Array.isArray(side.received_picks) ||
+              !side.received_picks.every(p => isObject(p) && /^20\d{2}$/.test(p.season) &&
+                hasInt(p.round, 50) && hasInt(p.original_roster_id, 100)) ||
+            !Array.isArray(side.received_faab) ||
+              !side.received_faab.every(n => hasInt(n, 100000))) {
+          throw new Error('Invalid receipt assets');
+        }
+        rosters.add(side.roster_id);
+      }
+      const created = timeMs(trade.created);
+      const completed = timeMs(trade.completed);
+      const validCompletion = completed && completed >= created;
+      const when = validCompletion ? completed : created;
+      const hasPicks = trade.sides.some(s => s.received_picks.length);
+      const hasFAAB = trade.sides.some(s => s.received_faab.length);
+      const countAssets = s => s.received_players.length + s.received_picks.length + s.received_faab.length;
+      const hasPlayers = trade.sides.some(s => s.received_players.length);
+      if (!trade.sides.some(countAssets)) throw new Error('Empty receipt');
+      const shape = trade.sides.map(countAssets).sort((a,b) => a-b).join(' for ');
+      const searchable = trade.sides.map(side => [...side.received_players.map(p => p.name),
+        ...side.received_picks.map(labelPick)].map(normalized).join(' ')).join(' ');
+      return { ...trade, hasPicks, hasFAAB, hasPlayers, shape, searchable, when, validCompletion };
+    }).sort((a,b) => b.when-a.when || b.transaction_id.localeCompare(a.transaction_id));
+    return { seasons, trades, synced: timeMs(Math.round(raw.synced_at * 1000)) };
+  }
+
+  function formatLabel(season) {
+    const slots = season.roster_positions;
+    const idp = slots.filter(s => ['DL', 'LB', 'DB', 'IDP_FLEX'].includes(s)).length;
+    const total = slots.filter(s => s !== 'BN').length;
+    const solo = season.scoring_settings.idp_tkl_solo;
+    return `${total} starters · ${idp} IDP · ${slots.includes('SUPER_FLEX') ? 'Superflex' : '1 QB'}` +
+      (typeof solo === 'number' ? ` · ${solo} pts/solo tackle` : '');
+  }
+  function sameFormat(a,b) {
+    const sorted = object => JSON.stringify(Object.entries(object).sort(([a],[b]) => a.localeCompare(b)));
+    return JSON.stringify([...a.roster_positions].sort()) === JSON.stringify([...b.roster_positions].sort()) &&
+      sorted(a.scoring_settings) === sorted(b.scoring_settings);
+  }
+
+  function card(trade, seasons, newestSeason) {
+    const article = text('article', null, 'log-trade-comp-card');
+    const when = trade.when ? dateFormat.format(trade.when) + (trade.validCompletion ? '' : ' (submitted)') : 'Date unavailable';
+    article.append(text('h3', `${trade.league_season} · ${trade.shape} · ${when}`));
+    const format = seasons.get(trade.league_season);
+    const formatDiffers = !sameFormat(format, newestSeason);
+    article.append(text('p', formatLabel(format) + (formatDiffers ? ' · Different format from latest' : '')));
+    const sides = text('div', null, 'log-trade-comp-sides');
+    for (const side of trade.sides) {
+      const group = text('div', null, 'log-trade-comp-side');
+      group.append(text('h4', `Roster #${side.roster_id} received`));
+      const entries = [
+        ...side.received_players.map(p => p.name),
+        ...side.received_picks.map(labelPick),
+        ...side.received_faab.map(n => `$${n} FAAB`),
+      ];
+      if (entries.length) {
+        const list = text('ul');
+        list.append(...entries.map(value => text('li', value)));
+        group.append(list);
+      } else group.append(text('p', 'No listed assets'));
+      sides.append(group);
+    }
+    article.append(sides);
+    return article;
+  }
+
+  function mount(pane) {
+    if (!pane || pane.querySelector('#logTradeComps')) return;
+    const details = text('details', null, 'log-trade-comps');
+    details.id = 'logTradeComps';
+    const body = text('div', null, 'log-trade-comps-body');
+    details.append(text('summary', 'LOG Trade Comps'), body);
+    const caption = text('p', 'Completed Sleeper trades. See what was exchanged, not what it was worth. Dates shown in UTC.');
+    const filters = text('div', null, 'log-trade-comp-filters');
+    const search = text('input');
+    search.type = 'search';
+    search.placeholder = 'Player name or pick year';
+    search.autocomplete = 'off';
+    const year = text('select'); option(year, 'all', 'All seasons');
+    const shape = text('select');
+    [['all','All trades'],['picks','With draft picks'],['players','Players only'],['faab','With FAAB']]
+      .forEach(([value,label]) => option(shape, value, label));
+    filters.append(labeled('Search', search), labeled('Season', year), labeled('Trade type', shape));
+    filters.hidden = true;
+    const status = text('p', ''); status.setAttribute('role', 'status'); status.tabIndex = -1;
+    const freshness = text('p', '');
+    const list = text('div', null, 'log-trade-comp-results');
+    const retry = text('button', 'Retry'); retry.type = 'button'; retry.hidden = true;
+    const more = text('button', 'Show more'); more.type = 'button'; more.hidden = true;
+    body.append(caption, filters, status, freshness, retry, list, more);
+    pane.append(details);
+    let archive = null;
+    let loading = false;
+    let shown = PAGE_SIZE;
+
+    function render() {
+      if (!archive) return;
+      const terms = normalized(search.value).split(/\s+/).filter(Boolean);
+      const matching = archive.trades.filter(t =>
+        (year.value === 'all' || t.league_season === year.value) &&
+        (shape.value === 'all' || (shape.value === 'picks' && t.hasPicks) ||
+          (shape.value === 'players' && t.hasPlayers && !t.hasPicks && !t.hasFAAB) ||
+          (shape.value === 'faab' && t.hasFAAB)) &&
+        terms.every(term => t.searchable.includes(term)));
+      const newestSeason = archive.seasons.get([...archive.seasons.keys()].sort().at(-1));
+      const visible = matching.slice(0,shown);
+      list.replaceChildren(...visible.map(t => card(t, archive.seasons, newestSeason)));
+      status.textContent = matching.length === 0 ? 'No completed trades match these filters.' :
+        `Showing ${visible.length} of ${matching.length} matching trades · ${archive.trades.length} in archive`;
+      more.hidden = visible.length >= matching.length;
+    }
+
+    async function load() {
+      if (loading || archive) return;
+      loading = true;
+      retry.hidden = true;
+      status.textContent = 'Loading completed trades…';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const response = await fetch('data/trade_history.json', {
+          cache: 'no-cache', signal: controller.signal
+        });
+        if (!response.ok) throw new Error('Archive unavailable');
+        archive = parseArchive(await response.json());
+        [...archive.seasons.keys()].sort().reverse().forEach(s => option(year,s,s));
+        freshness.textContent = archive.synced ? `Archive refreshed ${dateFormat.format(archive.synced)}.` : '';
+        filters.hidden = false;
+        render();
+      } catch (_error) {
+        archive = null;
+        status.textContent = 'Trade history is unavailable. Your trade and values are unchanged.';
+        retry.hidden = false;
+      } finally {
+        clearTimeout(timeout);
+        loading = false;
+      }
+    }
+    [search,year,shape].forEach(el => el.addEventListener(el === search ? 'input' : 'change', () => {
+      shown = PAGE_SIZE;
+      render();
+    }));
+    details.addEventListener('toggle', () => { if (details.open) load(); });
+    retry.addEventListener('click', load);
+    more.addEventListener('click', () => {
+      shown += PAGE_SIZE;
+      render();
+      if (more.hidden) status.focus();
+    });
+  }
+  window.LOGTradeComps = { mount };
+})();

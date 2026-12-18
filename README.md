@@ -11,6 +11,20 @@ The repository contains the live Trade Desk UI, Sleeper league synchronization, 
 - `config.json` — league/repository configuration.
 - `data/` — synchronized league, roster, player-cache, draft-pick, and free-agent data.
 
+### LOG Trade Comps
+
+Open **Market Research → LOG Trade Comps** to browse completed Sleeper league
+trades by player, draft season, league season, or trade type. Assets are grouped
+by the receiving roster number in that league season. Draft picks show the
+original franchise, not a guessed final slot. Trade receipts show the known
+completion date in UTC (or the explicitly labeled submission date), the
+season's starter/scoring summary, and any recorded FAAB. They do not include
+Fair Value, traded-at quotes, or an appraisal.
+
+The existing scheduled Sleeper sync refreshes `data/trade_history.json`.
+Its additive `trade_comps` list includes player-only trades; `trades_with_picks`
+keeps the previous selection and schema for research tools.
+
 ## Repository Layout
 
 ### `.github/workflows/`

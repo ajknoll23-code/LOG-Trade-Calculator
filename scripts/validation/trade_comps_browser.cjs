@@ -1,0 +1,105 @@
+// Usage: node scripts/validation/trade_comps_browser.cjs (Playwright and Chromium required).
+// Runs the actual Market Research page, blocking all external network requests.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const root = path.resolve(__dirname, '../..');
+const archive = JSON.parse(fs.readFileSync(path.join(root,'data/trade_history.json'),'utf8'));
+const count = archive.trade_comps.length;
+const playerOnly = row => row.sides.some(s => s.received_players.length) &&
+  row.sides.every(s => !s.received_picks.length && !s.received_faab.length);
+const playerOnlyCount = archive.trade_comps.filter(playerOnly).length;
+const testReceipt = archive.trade_comps.find(row => row.league_season === '2025' && playerOnly(row));
+assert.ok(testReceipt && playerOnlyCount && count > archive.trades_with_picks.length);
+const pickIds = new Set(archive.trades_with_picks.map(t => t.transaction_id));
+for (const receipt of archive.trade_comps) {
+  assert.equal(receipt.sides.some(s => s.received_picks.length), pickIds.has(receipt.transaction_id));
+}
+
+async function check(browser, width) {
+  const page = await browser.newPage({viewport:{width,height:850}});
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const source = JSON.parse(JSON.stringify(archive));
+  if (width === 320) {
+    source.trade_comps.find(t => t.transaction_id === testReceipt.transaction_id)
+      .sides.find(s => s.received_players.length).received_players[0].name =
+      '<img src=x onerror=alert(1)> Untrusted Name';
+  }
+  let requests = 0;
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.host !== 'log-comps-test.invalid') return route.abort();
+    const file = url.pathname.slice(1);
+    if (file === 'data/trade_history.json') {
+      requests += 1;
+      if (width === 320 && requests === 1) return route.fulfill({status:503});
+      return route.fulfill({json:source});
+    }
+    const types = new Map([
+      ['index.html','text/html'], ['assets/log-trade-comps.js','text/javascript'],
+      ['assets/log-trade-comps.css','text/css']
+    ]);
+    if (!types.has(file)) return route.abort();
+    return route.fulfill({contentType:types.get(file), body:fs.readFileSync(path.join(root,file))});
+  });
+  try {
+    await page.goto('https://log-comps-test.invalid/index.html', {waitUntil:'load'});
+    const initialTrade = await page.evaluate(() => {
+      state.A = [{id:'fixtureA', type:'player', name:'Fixture A', pos:'WR', value:5000, age:24, role:'Starter'}];
+      state.B = [{id:'fixtureB', type:'player', name:'Fixture B', pos:'RB', value:4700, age:24, role:'Starter'}];
+      render();
+      return [sideTotal('A'),sideTotal('B'),tradeVerdictTotals()];
+    });
+    await page.locator('button[data-td-tab="market"]').click();
+    assert.equal(requests,0,'History must not load until drawer is opened');
+    const comps = page.locator('#logTradeComps');
+    await comps.locator('summary').press('Enter');
+    if (width === 320) {
+      await comps.getByRole('button',{name:'Retry'}).click();
+      assert.equal(requests, 2);
+    }
+    const status = comps.getByRole('status');
+    await page.waitForFunction(n => document.querySelector('#logTradeComps [role=status]')
+      .textContent.includes('of '+n+' matching trades'),count);
+    assert.equal(await comps.locator('article').count(),12);
+    await comps.getByRole('button',{name:'Show more'}).click();
+    assert.equal(await comps.locator('article').count(),24);
+    await comps.getByLabel('Trade type').selectOption('players');
+    assert.match(await status.textContent(), new RegExp(`of ${playerOnlyCount} matching trades`));
+    await comps.getByLabel('Season').selectOption('2025');
+    assert.ok(await comps.locator('article h3').count());
+    assert.ok((await comps.locator('article h3').allTextContents()).every(t => t.startsWith('2025')));
+    assert.match(await comps.locator('article').first().textContent(), /Different format from latest/);
+    const person = testReceipt.sides.find(s => s.received_players.length).received_players[0].name;
+    const search = comps.getByLabel('Search');
+    await search.fill(width === 320 ? 'Untrusted Name' : person);
+    assert.ok(await comps.locator('article').count());
+    assert.equal(await comps.locator('article img').count(),0);
+    assert.match(await comps.locator('article').first().textContent(),
+      width === 320 ? /<img src=x onerror=alert\(1\)>/ : /Roster #\d+ received/);
+    assert.equal(await search.evaluate(el => document.activeElement === el), true);
+    const box = await comps.boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1);
+    assert.equal(await comps.evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
+    await search.fill('this-name-does-not-match');
+    assert.match(await status.textContent(), /No completed trades/);
+    await page.locator('button[data-td-tab="build"]').click();
+    assert.equal(await comps.isVisible(),false);
+    assert.deepEqual(await page.evaluate(() => [sideTotal('A'),sideTotal('B'),tradeVerdictTotals()]),initialTrade);
+    assert.deepEqual(errors,[]);
+  } finally {
+    await page.close();
+  }
+}
+
+(async () => {
+  const browser = await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    for (const width of [320,390,1280]) await check(browser,width);
+  } finally {
+    await browser.close();
+  }
+  console.log('Trade Comps: actual page passed 320, 390 and 1280 px.');
+})().catch(e => { console.error(e); process.exitCode = 1; });
