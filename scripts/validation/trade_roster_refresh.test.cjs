@@ -57,3 +57,49 @@ test('a delayed same-team personal snapshot does not strip reserve from selected
  assert.deepEqual(roster(f),confirmed);
  assert.equal(f.ui.teamPicker.value,String(own.roster_id));
 });
+
+
+test('late cached personal data cannot roll back newer league player evidence',async()=>{
+ const f=fixture();
+ const newer=newValid(10), target=structuredClone(own.starters.find(x=>x.player_id&&x.player_id!=='0'));
+ const same=newer.rosters.find(r=>String(r.roster_id)===String(own.roster_id));
+ assert.ok(same);
+ const clean=[...same.starters,...same.bench,...same.taxi,...same.reserve_ir].find(p=>p.player_id===target.player_id);
+ clean.injury_status='Questionable';
+ await sync(f,newer);
+ f.ctx.sid=String(target.player_id);
+ const before=f.run('Object.values(PLAYER_DB).find(row=>row.fv_age_sleeper_id===sid)?.injury');
+ assert.equal(before,'Questionable');
+ const stale=structuredClone(own);
+ stale.starters.find(p=>p.player_id===target.player_id).injury_status='Out';
+ f.feed(stale);await f.run('syncRosterFromGitHub()');
+ const after=f.run('Object.values(PLAYER_DB).find(row=>row.fv_age_sleeper_id===sid)?.injury');
+ assert.equal(after,before);
+ assert.match(f.ui.liveStatus.innerHTML,/Kept the newer verified/);
+ assert.equal(f.run('String(OWN_ROSTER_ID)'),String(own.roster_id));
+});
+
+
+test('switching KTC identity discards a pending ballot and prevents sending it as another team',()=>{
+ const f=fixture(); f.ctx.localStorage.setItem=()=>{}; f.ctx.localStorage.removeItem=()=>{};
+ f.run(`state.teamConfirmed=true;MY_ROSTER_ID=2;
+ LEAGUE_ROSTERS={2:{players:[]},3:{players:[{key:'abdul carter'}]}};
+ ktcTrioVoter='2';ktcTrio=[{key:'abdul carter'},{key:'brian burns'},{key:'cj stroud'}];
+ ktcAssignments={'abdul carter':'keep','brian burns':'trade','cj stroud':'cut'};
+ renderKTC=()=>{};
+ `);
+ assert.equal(f.run('ktcBallotStillEligible()'),true);
+ f.run('MY_ROSTER_ID=3;ktcSubmit()');
+ assert.equal(f.run('ktcTrio'),null);
+ assert.equal(f.run('Object.keys(ktcAssignments).length'),0);
+ assert.equal(f.run('ktcTrioVoter'),'3');
+});
+test('same-team refresh does not retain a ballot after ownership changes',()=>{
+ const f=fixture();
+ f.run(`state.teamConfirmed=true;MY_ROSTER_ID=2;LEAGUE_ROSTERS={2:{players:[]}};
+ ktcTrioVoter='2';ktcTrio=[{key:'abdul carter'}];ktcAssignments={'abdul carter':'keep'};`);
+ assert.equal(f.run('ktcBallotStillEligible()'),true);
+ f.run("LEAGUE_ROSTERS[2].players.push({key:'abdul carter'});");
+ assert.equal(f.run('ktcBallotStillEligible()'),false);
+ assert.equal(f.run('Object.keys(ktcAssignments).length'),0);
+});
