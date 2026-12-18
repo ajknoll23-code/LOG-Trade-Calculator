@@ -26,7 +26,7 @@ const pkg=segment('function sideTotal(side){','function renderPackageAdjustment(
 const robustness=segment('function tradeRobustnessVerdictClass(','function syncValueUncertaintyFromGitHub(');
 const finalSeason=segment('const DRAFT_SLOT_FINAL_REGULAR_SEASON =','\n');
 const api=new Script(pricing+finalSeason+';\n'+pkg+robustness+
-  '\nthis.api={tradeRobustnessAssessment,renderTradeRobustness,pickValue};').runInNewContext(stubs);
+  '\nthis.api={tradeRobustnessAssessment,renderTradeRobustness,tradeRobustnessPickEnvelope,pickValue};').runInNewContext(stubs);
 const player=(name,value,low,high)=>{
   if(low!==undefined)ranges.set(name,{range_low:low,range_high:high});
   return {name,value,type:'player',pos:'WR'};
@@ -102,4 +102,16 @@ test('asset state is restored even when a scenario calculation throws',()=>{
   assert.throws(()=>api.tradeRobustnessAssessment(),/Forced verdict failure/);
   assert.equal(state.A,a);assert.equal(state.B,b);
   assert.deepEqual([...a,...b].map(x=>x.value),[5000,2700,2200]);
+});
+
+
+test('supported 2029 hypothetical picks have draft-slot bounds, not invented exact ownership',()=>{
+  const y=pick(1,'mid','2029'), e=api.tradeRobustnessPickEnvelope(y);
+  assert.deepEqual([e.range_low,e.center_value,e.range_high],[3758,4096,4948]);
+  assert.equal(api.tradeRobustnessPickEnvelope({...y,pickKey:'2029:1:1',originalRosterId:1}),null);
+  assert.equal(api.tradeRobustnessPickEnvelope(pick(5,'mid','2029')),null);
+  assert.equal(api.tradeRobustnessPickEnvelope(pick(1,'mid','2030')),null);
+  assert.equal(api.tradeRobustnessPickEnvelope(pick(1,'mid','2027')).center_value,5076);
+  assert.equal(api.tradeRobustnessPickEnvelope(pick(1,'mid','2028')).center_value,4482);
+  set([pick(1,'mid','2027')],[pick(4,'mid','2029')]);assert.equal(api.tradeRobustnessAssessment().status,'evaluated');
 });
