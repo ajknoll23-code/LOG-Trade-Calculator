@@ -37,8 +37,39 @@ const aliasPatch=[
  "    key==='deebo samuel sr' ? '5872' : null;"
 ].join('\n');
 const priorAlias="  const exactRosterAlias = key==='nolan smith jr' ? '10873' : key==='jevón holland' ? '7666' : null;";
-assert.ok(candidate.includes(aliasPatch));
-const reconstructed=(candidate.slice(0,start)+candidate.slice(start+appendix.length))
+// The separate full-name lookup work changes no valuation input. Strip the
+// reviewed UI-only regions so this scope assertion still pins every FV byte.
+const fullNameStart=candidate.indexOf('// Existing independently-checked A-ID02 mappings only.');
+const fullNameEnd=candidate.indexOf('function tradePlayerAliasKey(key){',fullNameStart);
+assert.ok(fullNameStart>0&&fullNameEnd>fullNameStart);
+const switchLine='  if(own(TRADE_VERIFIED_FULL_NAME_ALLOWLIST,key)) return tradeApprovedFullNameAlias(key);';
+const priorExactBlock=aliasPatch+[
+ '',
+ '  if(exactRosterAlias){',
+ '    const proof=A_ID02_VERIFIED_SLEEPER_IDENTITIES[exactRosterAlias];',
+ '    const hit=PLAYER_DB[proof.curated];',
+ '    const verifiedId=hit?.fv_age_sleeper_id ?? PACKAGE_UI_SLEEPER_IDS[proof.curated];',
+ '    return hit?.pos===proof.pos && String(verifiedId)===exactRosterAlias ? proof.curated : null;',
+ '  }',
+].join('\n');
+const newSubmitGuard=[
+ '  if(tradeKnownFullNameQuotePending(key)){',
+ '    input.focus();',
+ '    const tag=document.getElementById(`matchTag-${side}`);',
+ "    if(tag){tag.textContent=tradeRosterShadowUnavailableText();tag.setAttribute('role','status');}",
+ '    return false;',
+ '  }',
+ '',
+].join('\n');
+const fullNameRegions=candidate.slice(fullNameStart,fullNameEnd);
+assert.ok(fullNameRegions.includes('proof.synced!==key')&&fullNameRegions.includes('String(verifiedId)===id'));
+assert.ok(candidate.includes(switchLine)&&candidate.includes(newSubmitGuard));
+const unchangedAgeBasis=(candidate.slice(0,fullNameStart)+candidate.slice(fullNameEnd))
+ .replace(switchLine,priorExactBlock)
+ .replace('if(tradePendingVerifiedRosterShadow(key) || tradeKnownFullNameQuotePending(key)){',
+          'if(tradePendingVerifiedRosterShadow(key)){')
+ .replace(newSubmitGuard,'');
+const reconstructed=(unchangedAgeBasis.slice(0,start)+unchangedAgeBasis.slice(start+appendix.length))
  .replace(runtimeGuard,previousBlock).replace(runtimeRegion,'').replace(aliasPatch,priorAlias);
 assert.ok(reconstructed===base,'Unexpected source changes outside the two static proofs, runtime age gate, and two exact suffix aliases');
 const orders=['','L','M','LM','ML','MLM','LML'],dayMillis=86400000;

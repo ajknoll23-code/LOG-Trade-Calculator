@@ -857,6 +857,8 @@ def check_targeted_trade_release_gate():
 def check_birthday_capture_preflight():
     tool = REPO_ROOT / "model/releases/cal36-targeted-birthday-smoothing-v1/verify_capture_preflight.py"
     subprocess.run([sys.executable, str(tool)], cwd=REPO_ROOT, check=True)
+    subprocess.run(["node", str(tool.with_name("verify_full_name_quote_lookups.cjs"))],
+                   cwd=REPO_ROOT, check=True)
 
 
 def main():
