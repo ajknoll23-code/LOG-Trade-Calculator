@@ -103,3 +103,16 @@ test('same-team refresh does not retain a ballot after ownership changes',()=>{
  assert.equal(f.run('ktcBallotStillEligible()'),false);
  assert.equal(f.run('Object.keys(ktcAssignments).length'),0);
 });
+
+
+test('repeated retry reuses the in-flight roster request and permits recovery afterward', async()=>{
+ const f=fixture();const initial=valid;
+ let release,count=0;
+ f.ctx.fetch=()=>{count++;return new Promise(resolve=>{release=resolve;});};
+ const one=f.run('syncLeagueFromGitHub()'), two=f.run('syncLeagueFromGitHub()');
+ assert.equal(one,two);assert.equal(count,1);
+ release({ok:false,status:503});await one;assert.equal(f.run('LEAGUE_ROSTERS_SOURCE_STAMP'),null);
+ const next=f.run('syncLeagueFromGitHub()');assert.equal(count,2);
+ release({ok:true,json:()=>initial});await next;
+ assert.equal(f.run('Object.keys(LEAGUE_ROSTERS).length'),12);
+});
