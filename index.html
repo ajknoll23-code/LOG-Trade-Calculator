@@ -10227,6 +10227,22 @@ function rosterValuationRole(existing,key,pos,player){
 }
 
 function mergeLiveRoster(data){
+  // Roster files are cached independently. A late personal response can be
+  // older than the verified league-wide receipt and must not revert live
+  // age, injury, team, role or currently-rostered evidence.
+  if(LEAGUE_ROSTERS_SOURCE_STAMP !== null &&
+     (!Number.isFinite(data?.synced_at) || data.synced_at<LEAGUE_ROSTERS_SOURCE_STAMP)){
+    const id=String(data?.roster_id ?? '');
+    const fromLeague=LEAGUE_ROSTERS[id];
+    if(fromLeague){
+      OWN_ROSTER_ID = data.roster_id;
+      if(!state.teamConfirmed){
+        MY_ROSTER_ID = data.roster_id;
+        MY_ROSTER = fromLeague.players.map(p=>p.key);
+      }
+    }
+    return false;
+  }
   const verifiedActive = qf7VerifiedPersonalActiveKeys(data);
   const keys = [];
   for(const slot of ['starters','bench','taxi']){
@@ -10303,6 +10319,7 @@ function mergeLiveRoster(data){
   if(typeof data.roster_id !== 'undefined'){
     OWN_ROSTER_ID = data.roster_id; // only set here — personal Sleeper sync verifies own identity
   }
+  return true;
 }
 
 /* Known name-alias pairs — same real person, two different normalized
@@ -10467,14 +10484,16 @@ function pickBestPosition(fantasyPositions, fallbackSleeperPos, playerNameForWar
 
 function syncRosterFromGitHub(){
   const statusEl = document.getElementById('liveStatus');
-  fetch(ROSTER_SYNC_URL)
+  return fetch(ROSTER_SYNC_URL)
     .then(r => { if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(data => {
-      mergeLiveRoster(data);
+      const applied=mergeLiveRoster(data);
       const syncedDate = data.synced_at ? new Date(data.synced_at * 1000) : null;
       const when = syncedDate ? syncedDate.toLocaleString() : 'unknown time';
       if(statusEl){
-        statusEl.innerHTML = `<span class="live-dot ok"></span> League data synced live from Sleeper · ${when}`;
+        statusEl.innerHTML = applied
+          ? `<span class="live-dot ok"></span> League data synced live from Sleeper · ${when}`
+          : '<span class="live-dot ok"></span> Kept the newer verified league roster.';
       }
       populateTeamPicker();
       render();
@@ -12315,7 +12334,7 @@ function exactPickFormHTML(side){
   }
   const grouped = groups.map(({owner,picks}) =>
     `<optgroup label="${escapeHtml(owner)}">${picks.map(p =>
-      `<option value="${escapeHtml(p.pickKey)}">${escapeHtml(`${p.season} R${p.round} · via ${p.origin} · ${p.slot}${p.season === DRAFT_SLOT_FINAL_REGULAR_SEASON ? ' final standings tier' : ''}`)}</option>`
+      `<option value="${escapeHtml(p.pickKey)}" data-owner-id="${escapeHtml(String(p.currentOwnerId))}">${escapeHtml(`${p.season} R${p.round} · via ${p.origin} · ${p.slot}${p.season === DRAFT_SLOT_FINAL_REGULAR_SEASON ? ' final standings tier' : ''}`)}</option>`
     ).join('')}</optgroup>`).join('');
   return `<div class="field exact-pick-field">
     <label for="exactPick-${side}">League pick · grouped by current owner</label>
@@ -13659,6 +13678,7 @@ const KTC_MIN_MODEL_VALUE = 1250; // normal voting only; frozen validation queue
 
 let ktcTrio = null; // [{key, pos, value}, {...}, {...}]
 let ktcAssignments = {}; // { playerKey: 'keep'|'trade'|'cut' }
+let ktcTrioVoter = null; // ballot invitations are scoped to the viewing identity
 
 function ktcTodayKey(){
   return 'ktc_votes_' + new Date().toISOString().slice(0,10); // localStorage key scoped to today's date
@@ -13701,6 +13721,21 @@ function ktcExitGuestMode(){
 
 function ktcCurrentVoterId(){
   return (state.teamConfirmed && MY_ROSTER_ID) || (ktcIsGuestMode() ? ktcGuestId() : null);
+}
+
+function ktcBallotStillEligible(){
+  const voter=ktcCurrentVoterId();
+  const voterKey=voter ? String(voter) : null;
+  const mine=state.teamConfirmed && LEAGUE_ROSTERS[MY_ROSTER_ID];
+  const own=new Set((mine?.players || []).map(p=>p.key));
+  const valid=Boolean(ktcTrio && voterKey && ktcTrioVoter===voterKey &&
+    !ktcTrio.some(p=>own.has(p.key)));
+  if(!valid){
+    ktcTrio=null;
+    ktcAssignments={};
+    ktcTrioVoter=voterKey;
+  }
+  return valid;
 }
 
 function ktcVotesToday(){
@@ -13966,6 +14001,7 @@ function ktcAssignRole(key, role){
 }
 
 function ktcSubmit(){
+  if(!ktcBallotStillEligible()){ renderKTC(); return; }
   const keep = Object.keys(ktcAssignments).find(k => ktcAssignments[k]==='keep');
   const trade = Object.keys(ktcAssignments).find(k => ktcAssignments[k]==='trade');
   const cut = Object.keys(ktcAssignments).find(k => ktcAssignments[k]==='cut');
@@ -13987,6 +14023,7 @@ function ktcSubmit(){
 function renderKTC(){
   const el = document.getElementById('ktcWrap');
   if(!el) return;
+  ktcBallotStillEligible();
 
   if(!(state.teamConfirmed && MY_ROSTER_ID) && !ktcIsGuestMode()){
     el.innerHTML = `
@@ -14700,17 +14737,18 @@ ${completedCount} / ${PACKAGE_VOTE_TOTAL_CHALLENGES} V8 comparisons completed &m
 }
 
 // Keep in-progress form inputs when a redraw replaces the sides' markup.
-const retainedExactPickDraft = {A:'',B:''};
+const retainedExactPickDraft = {A:null,B:null};
 function saveTradeFormDrafts(clearSide){
   const drafts = {};
   for(const side of ['A','B']){
     if(clearSide === side || clearSide === 'both'){
-      retainedExactPickDraft[side]='';
+      retainedExactPickDraft[side]=null;
       continue;
     }
     const get = field => document.getElementById(field+'-'+side);
     const name=get('pname'), exact=get('exactPick');
-    if(exact) retainedExactPickDraft[side]=exact.value;
+    if(exact) retainedExactPickDraft[side]=exact.value && exact.selectedOptions[0]?.dataset.ownerId
+      ? {key:exact.value,ownerId:exact.selectedOptions[0].dataset.ownerId} : null;
     drafts[side]={
       name:name?.value, confirmed:name?.dataset.confirmedTradePlayerId,
       edited:['ppos','page','prole'].map(field=>get(field)?.dataset.tradeEdited==='1'?get(field).value:undefined),
@@ -14752,10 +14790,16 @@ function restoreTradeFormDrafts(drafts){
       const el=get(field);
       if(el && draft.picks[i]!==undefined && Array.from(el.options).some(o=>o.value===draft.picks[i]))el.value=draft.picks[i];
     });
-    const exact=get('exactPick'), key=retainedExactPickDraft[side];
-    if(exact && key && Array.from(exact.options).some(o=>o.value===key) &&
-       ![...state.A,...state.B].some(a=>a.pickKey===key)) exact.value=key;
-    else if(draftPickFeedState!=='loading')retainedExactPickDraft[side]='';
+    const exact=get('exactPick'), pending=retainedExactPickDraft[side];
+    const match=pending && exact && Array.from(exact.options).find(o=>o.value===pending.key);
+    if(match && match.dataset.ownerId===pending.ownerId &&
+       ![...state.A,...state.B].some(a=>a.pickKey===pending.key)) exact.value=pending.key;
+    else if(draftPickFeedState!=='loading'){
+      retainedExactPickDraft[side]=null;
+      if(match && match.dataset.ownerId!==pending.ownerId){
+        exactPickNotice(side,'Pick ownership changed. Select the pick again to confirm its current owner.');
+      }
+    }
   }
 }
 
