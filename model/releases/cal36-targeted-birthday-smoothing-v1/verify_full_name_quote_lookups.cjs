@@ -40,7 +40,7 @@ function run(file,order,isPrototype){
       if(type(z.canonical,'B')||state.B.length!==0)throw Error('Duplicate escaped '+k);
       // Typed "what-if" fields for the same selected player still work and share identity.
       reset();field('pname-A').value=k;handleNameInput('A');field('page-A').value=String(hit.age+1);field('page-A').dataset.tradeEdited='1';
-      if(!submitPlayer('A')||state.A[0].quoteKind!=='what-if')throw Error('Explicit what-if was blocked '+k);
+      if(!submitWhatIfPlayer('A')||state.A[0].quoteKind!=='what-if')throw Error('Explicit what-if was blocked '+k);
       if(type(z.canonical,'B'))throw Error('What-if bypassed duplicate guard '+k);
       // The known suffix must never resolve through a conflicting hydrated ID.
       const safe={...hit};PLAYER_DB[z.canonical].fv_age_sleeper_id='999999939';
@@ -54,7 +54,8 @@ function run(file,order,isPrototype){
  }
  for(const [k,row] of Object.entries(spec))capture(k,row);
  if(isPrototype){
-   reset();if(!type('fictional name iii')||state.A[0].quoteKind!=='what-if')throw Error('Generic user what-if was blocked.');
+   reset();if(type('fictional name iii')||state.A.length)throw Error('Generic what-if requires its own button.');
+   if(!submitWhatIfPlayer('A')||state.A[0].quoteKind!=='what-if')throw Error('Explicit generic user what-if was blocked.');
    reset();if(!type('byron murphy jr')){if(PLAYER_DB['byron murphy jr']?.fv_age_sleeper_id==='5864')throw Error('Verified DB not distinct');}
    if(PLAYER_DB['byron murphy jr']?.fv_age_sleeper_id==='5864'&&PLAYER_DB['byron murphy']?.fv_age_sleeper_id==='11668'){
      const first=state.A[0];if(first?.pos!=='DB')throw Error('Ambiguous DB identity');
