@@ -42,7 +42,7 @@ function createFixture(source) {
     'renderNeedsPanel','renderKTC','renderPackageVote','renderFullRoster','renderFindTargets',
     'renderPositionLeaders','renderRosterStrength','sidePanelHTML','renderPackageAdjustment',
     'renderTradeRobustness','renderTradeImpact','cal09RenderVisibleTradeInjuryRisk',
-    'renderSensitivity','renderMauling','draftPickOwnershipNotice'
+    'renderSensitivity','renderMauling','draftPickOwnershipNotice','saveTradeFormDrafts','restoreTradeFormDrafts'
   ]) context[stub] = () => '';
   const runtime = new Script(sourceFromPage(source) + '\nthis.api={render,sideTotal,tradeVerdictTotals};')
     .runInNewContext(context);
