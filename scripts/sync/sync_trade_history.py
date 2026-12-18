@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """
 Walks the league's dynasty history (via previous_league_id) back as far as
-it goes, and pulls every completed trade from every season — specifically
-ones that included at least one draft pick — into a single file. That's the
-raw material for calibrating PICK_BASE / YEAR_DISCOUNT in the trade desk
-tool against how picks have actually traded in this league, instead of a
-made-up curve.
+it goes, and pulls completed trades from every available transaction week.
+The legacy pick-trade list is preserved for existing research consumers.
+Trade comps additionally retains player-only receipts and completion dates.
 
 Each season's scoring_settings and roster_positions get recorded alongside
 its trades, since this league's IDP scoring and starting-lineup size have
@@ -82,6 +80,7 @@ def resolve_player_name(pid, players_pool):
 
 def pull_season_trades(league_id, season, players_pool, owner_map):
     trades = []
+    seen_ids = set()
     for week in range(1, MAX_WEEK + 1):
         txns = fetch_json(f"{BASE}/league/{league_id}/transactions/{week}", allow_404=True)
         if not txns:
@@ -89,9 +88,14 @@ def pull_season_trades(league_id, season, players_pool, owner_map):
         for t in txns:
             if t.get("type") != "trade" or t.get("status") != "complete":
                 continue
-            picks = t.get("draft_picks") or []
-            if not picks:
+            tid = t.get("transaction_id")
+            if not isinstance(tid, str) or not tid.isdecimal():
+                raise ValueError(f"Missing Sleeper transaction ID for {season} week {week}")
+            if tid in seen_ids:
                 continue
+            seen_ids.add(tid)
+            picks = t.get("draft_picks") or []
+            budgets = t.get("waiver_budget") or []
 
             adds = t.get("adds") or {}
             roster_ids = t.get("roster_ids") or []
@@ -114,10 +118,16 @@ def pull_season_trades(league_id, season, players_pool, owner_map):
                     })
 
             trades.append({
-                "transaction_id": t.get("transaction_id"),
+                "transaction_id": tid,
                 "league_season": season,
                 "week": week,
                 "created": t.get("created"),
+                "completed": t.get("status_updated"),
+                "received_faab": [
+                    {"roster_id": b.get("receiver"), "amount": b.get("amount")}
+                    for b in budgets
+                ],
+                "has_draft_picks": bool(picks),
                 "sides": [
                     {
                         "roster_id": rid,
@@ -143,6 +153,43 @@ def build_owner_map(league_id):
         }
     return owner_map
 
+def build_archive(seasons, trades, synced_at=None):
+    legacy_fields = ("transaction_id", "league_season", "week", "created", "sides")
+    comps = []
+    for trade in trades:
+        comps.append({
+            "transaction_id": trade["transaction_id"],
+            "league_season": trade["league_season"],
+            "week": trade["week"],
+            "completed": trade["completed"],
+            "created": trade["created"],
+            "sides": [
+                {
+                    "roster_id": side["roster_id"],
+                    "received_players": side["received_players"],
+                    "received_picks": side["received_picks"],
+                    "received_faab": [
+                        b["amount"] for b in trade["received_faab"]
+                        if b["roster_id"] == side["roster_id"]
+                    ],
+                }
+                for side in trade["sides"]
+            ],
+        })
+    return {
+        "synced_at": time.time() if synced_at is None else synced_at,
+        "seasons": seasons,
+        "trades_with_picks": [
+            {key: trade[key] for key in legacy_fields}
+            for trade in trades if trade["has_draft_picks"]
+        ],
+        "trade_comps": comps,
+        "note": ("Scoring settings and roster_positions differ across seasons — "
+                 "see the 'seasons' array for each trade's league_season before "
+                 "comparing pick values across years."),
+    }
+
+
 def main():
     os.makedirs(DATA_DIR, exist_ok=True)
     config = load_config()
@@ -160,7 +207,7 @@ def main():
         print(f"Pulling trades for {season} ({league_id})...")
         owner_map = build_owner_map(league_id)
         trades = pull_season_trades(league_id, season, players_pool, owner_map)
-        print(f"  {len(trades)} pick-involving trade(s) found")
+        print(f"  {len(trades)} completed trade(s) found")
         all_trades.extend(trades)
         season_meta.append({
             "season": season,
@@ -169,19 +216,12 @@ def main():
             "roster_positions": info.get("roster_positions"),
         })
 
-    output = {
-        "synced_at": time.time(),
-        "seasons": season_meta,
-        "trades_with_picks": all_trades,
-        "note": ("Scoring settings and roster_positions differ across seasons — "
-                 "see the 'seasons' array for each trade's league_season before "
-                 "comparing pick values across years."),
-    }
+    output = build_archive(season_meta, all_trades)
 
     with open(os.path.join(DATA_DIR, "trade_history.json"), "w") as f:
         json.dump(output, f, indent=2)
 
-    print(f"Wrote trade_history.json — {len(all_trades)} total pick-involving trades "
+    print(f"Wrote trade_history.json — {len(all_trades)} total completed trades "
           f"across {len(seasons)} season(s).")
 
 if __name__ == "__main__":
