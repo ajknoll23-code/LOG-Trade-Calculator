@@ -395,6 +395,15 @@ def check_roster_strength_pick_custody():
     )
 
 
+def check_trade_roster_and_feed_recovery():
+    subprocess.run(
+        ["node", "--test", str(SCRIPT_DIR / "trade_roster_refresh.test.cjs"),
+         str(SCRIPT_DIR / "trade_pick_ownership.test.cjs")],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+
+
 def check_aliases_and_ktc_positions():
     # Package-research rows share the KTC Sheet transport but must never enter
     # normal Keep/Trade/Cut Bradley-Terry fitting. Keep this exact reserved
@@ -868,6 +877,7 @@ def main():
         check_dual_eligibility_audit,
         check_team_identity,
         check_roster_strength_pick_custody,
+        check_trade_roster_and_feed_recovery,
         check_aliases_and_ktc_positions,
         check_trade_player_aliases,
         check_idp_v1_projection_invariants,
