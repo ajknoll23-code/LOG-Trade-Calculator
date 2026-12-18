@@ -42,6 +42,31 @@ for(const alias of TRADE_REVIEWED_PLAYER_ALIASES){
   expect(submitPlayer('B'),false);
   expect(state.B.length,0);
 }
+// Exact official full names for reviewed birthday records use the same
+// asset even if the public league roster has not hydrated yet.
+for(const [alias,key,id] of [
+  ['Anthony Hill Jr.','anthony hill','13365'],
+  ['Deebo Samuel Sr.','deebo samuel','5872'],
+]){
+  reset();
+  expect(tradePlayerAliasKey(normalizeName(alias)),key);
+  type('A',alias);
+  expect(submitPlayer('A'),true);
+  expect(state.A[0].quoteKind,'canonical');
+  expect(state.A[0].name,titleCase(key));
+  expect(state.A[0].quoteSleeperId || tradeQuoteStaticProofId(key,PLAYER_DB[key].pos),id);
+  expect(state.A[0].value,canonicalValue(key));
+  type('B',key);
+  expect(submitPlayer('B'),false);
+  expect(state.B.length,0);
+  const saved={...PLAYER_DB[key]};
+  PLAYER_DB[key].fv_age_sleeper_id='999999901';
+  expect(tradePlayerAliasKey(normalizeName(alias)),null);
+  PLAYER_DB[key]=saved;
+  PLAYER_DB[normalizeName(alias)]={pos:'QB',age:24,role:'Starter'};
+  expect(tradePlayerAliasKey(normalizeName(alias)),null);
+  delete PLAYER_DB[normalizeName(alias)];
+}
 reset();
 type('A','Carson Schwesinger');
 expect(submitPlayer('A'),true);
@@ -135,6 +160,6 @@ setPosition('A','LB');
 expect(submitPlayer('A'),false);
 expect(state.A.length,1);
 expect(state.B.length,1);
-console.log('PASS Trade Desk aliases: all 24 price/metadata and duplicate comparisons; explicit edits, unknown, unverified, collision, direct submit, cross-position custody, hypothetical control');
+console.log('PASS Trade Desk aliases: 24 existing aliases plus two exact official suffix aliases; explicit edits, unknown, unverified, collision, direct submit, cross-position custody, hypothetical control');
 `;
 vm.runInNewContext(script.slice(0,script.indexOf(startup))+'\n'+suite,{assert,console,document:{getElementById},elements});

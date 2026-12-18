@@ -16,6 +16,7 @@ LATE='cal27-log-2026-week14-targeted-production-v1'
 ROLE='cal28-log-qb-role-followthrough-2026-w15-v1'
 VETERANS='cal31-log-2026-week14-veteran-production-v1'
 FOLLOW_UP='cal30-log-2026-week14-supporting-production-v1'
+ESTABLISHED='cal32-log-2026-week14-incumbent-retention-v1'
 def rel(key):return json.loads((RELEASE/key/'release.json').read_text(encoding='utf-8'))
 
 def catalog(text):
@@ -40,6 +41,9 @@ def catalog(text):
         add(name,row['id'],row['pos'],row['deployed_raw'],'w14_followup')
     for name,row in rel(VETERANS)['players'].items():
         add(name,row['id'],row['pos'],row['deployed_raw'],'w14_veterans')
+    for name,row in rel(ESTABLISHED)['players'].items():
+        kind={'production':'w14_incumbent','availability':'w15_unavailable'}[row['mode']]
+        add(name,row['id'],row['pos'],row['deployed_raw'],kind)
     row=rel(ROLE)['cases']['daniel jones']
     add('daniel jones',row['id'],row['position'],row['recommended_raw'],'w15_role')
     return result
