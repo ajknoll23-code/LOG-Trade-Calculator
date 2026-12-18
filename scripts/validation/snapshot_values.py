@@ -33,16 +33,18 @@ from pathlib import Path
 
 
 def extract_object_body(content, const_name):
-    """Return the text inside `const <name> = { ... };` using balanced braces."""
+    """Read a generated JS object literal, ignoring braces and quotes in comments."""
     marker = f"const {const_name} = {{"
     start = content.find(marker)
     if start < 0:
         raise RuntimeError(f"Could not find {marker!r} in index.html")
-    brace = content.find("{", start)
-    depth = 0
+    brace = start + len(marker) - 1
+    depth = 1
     quote = None
     escaped = False
-    for i in range(brace, len(content)):
+    i = body_start = brace + 1
+    chunks = []
+    while i < len(content):
         ch = content[i]
         if quote:
             if escaped:
@@ -51,18 +53,36 @@ def extract_object_body(content, const_name):
                 escaped = True
             elif ch == quote:
                 quote = None
+            i += 1
             continue
         if ch in ("'", '"', "`"):
             quote = ch
+        elif content.startswith("//", i) or content.startswith("/*", i):
+            # The remaining consumers use simple regexes on these generated
+            # data tables, so remove comments instead of parsing quoted
+            # examples from them as data.
+            chunks.extend((content[body_start:i], " "))
+            if content.startswith("//", i):
+                end = content.find("\n", i + 2)
+                if end < 0:
+                    break
+                i = end
+            else:
+                end = content.find("*/", i + 2)
+                if end < 0:
+                    break
+                i = end + 2
+            body_start = i
             continue
-        if ch == "{":
+        elif ch == "{":
             depth += 1
         elif ch == "}":
             depth -= 1
             if depth == 0:
-                return content[brace + 1:i]
+                chunks.append(content[body_start:i])
+                return "".join(chunks)
+        i += 1
     raise RuntimeError(f"Unterminated object for {const_name}")
-
 
 def extract_scalar(content, const_name):
     m = re.search(rf"const\s+{re.escape(const_name)}\s*=\s*([0-9.]+)\s*;", content)
@@ -387,6 +407,21 @@ def compute_all_values(cfg):
 
 
 def run_selftest(html_path="index.html"):
+    # Comment punctuation cannot swallow the closing brace, and feature code
+    # after the literal cannot be mistaken for part of the price table.
+    literal = """const FIXTURE = {
+      // can't count this } or 'ghost': 900
+      'primary': {"annotation": "a } and // and /* inside a string", "n": 1},
+      /* don't count braces or the example 'other': 700 { */
+      'second': 2,
+    };
+    const LATER = { 'unrelated': 99 };
+    """
+    body = extract_object_body(literal, "FIXTURE")
+    assert '"annotation": "a } and // and /* inside a string"' in body
+    assert "'second': 2" in body
+    assert all(key not in body for key in ("ghost", "other", "unrelated"))
+
     cfg = load_from_html(html_path)
 
     # Regression checks for the exact live constants that previously drifted.
