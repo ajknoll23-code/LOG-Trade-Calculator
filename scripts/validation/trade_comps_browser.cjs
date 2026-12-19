@@ -29,14 +29,14 @@ async function check(browser, width) {
       .sides.find(s => s.received_players.length).received_players[0].name =
       '<img src=x onerror=alert(1)> Untrusted Name';
   }
-  let requests = 0;
+  let requests = 0, failGrades=false;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     const raw=url.host==='raw.githubusercontent.com'&&url.pathname.startsWith('/ajknoll23-code/LOG-Trade-Calculator/refs/heads/main/data/');
     if (url.host !== 'log-comps-test.invalid' && !raw) return route.abort();
     const file = raw ? 'data/'+url.pathname.split('/').at(-1) : url.pathname.slice(1);
     const headers={'Access-Control-Allow-Origin':'*'};
-    if(file==='data/trade_grades.json')return route.fulfill({json:grades,headers});
+    if(file==='data/trade_grades.json')return route.fulfill(failGrades?{status:503,headers}:{json:grades,headers});
     if (file === 'data/trade_history.json') {
       requests += 1;
       if (width === 320 && requests <= 2) return route.fulfill({status:503});
@@ -122,17 +122,43 @@ async function check(browser, width) {
     }
     await teamPicker.selectOption('4');
     await comps.getByText('More filters',{exact:true}).click();
-    await comps.getByLabel('Season').selectOption('2025');
+    await comps.locator('#logCompHistory').getByLabel('Season').selectOption('2025');
     assert.equal(await teamPicker.inputValue(),'4');
     const yearTeamIds=new Set(archive.trade_comps.filter(t=>t.league_season==='2025'&&t.sides.some(s=>s.roster_id===4))
       .map(t=>t.transaction_id));
     assert.match(await status.textContent(),new RegExp(`of ${yearTeamIds.size} matching trades`));
     assert.ok((await comps.locator('article').evaluateAll(cards=>cards.map(c=>c.dataset.tradeId)))
       .every(id=>yearTeamIds.has(id)));
-    await comps.getByLabel('Season').selectOption('all');
+    await comps.locator('#logCompHistory').getByLabel('Season').selectOption('all');
     await comps.getByText('More filters',{exact:true}).click();
     await teamPicker.selectOption('');
     assert.equal(await comps.locator('.log-active-team').isVisible(),false);
+    const dashButton=comps.getByRole('button',{name:'Trade Dashboard',exact:true});
+    await dashButton.click();
+    const dash=comps.locator('#logCompDashboard');
+    assert.equal(await dash.isVisible(),true);
+    assert.equal(await comps.locator('#logCompHistory').isVisible(),false);
+    assert.equal(await dashButton.getAttribute('aria-pressed'),'true');
+    assert.equal(await page.evaluate(()=>new URL(location.href).searchParams.get('comps')),'dashboard');
+    assert.match(await dash.locator('.log-dashboard-metrics').innerText(),new RegExp('Trades.*'+count,'s'));
+    assert.match(await dash.innerText(),/Draft pick trail/);
+    assert.match(await dash.innerText(),/When the winner changes/);
+    const link=await dash.locator('.log-dashboard-flips a').first().getAttribute('href');
+    assert.equal(new URL(link).searchParams.get('comps'),null);
+    assert.equal(new URL(link).hash,'#trade-comps');
+    await dash.getByLabel('Dashboard franchise').selectOption('4');
+    await dash.getByLabel('Dashboard season').selectOption('2025');
+    const scoped=archive.trade_comps.filter(t=>t.league_season==='2025'&&t.sides.some(s=>s.roster_id===4)).length;
+    assert.equal(await dash.locator('.log-dashboard-metric').first().locator('dd').first().textContent(),String(scoped));
+    assert.match(await dash.innerText(),/Most frequent partners/);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    if(process.env.COMPS_DASH_SCREENSHOT && width===390){
+      await page.evaluate(()=>window.scrollTo(0,0)); await page.screenshot({path:process.env.COMPS_DASH_SCREENSHOT});
+    }
+    await comps.getByRole('button',{name:'Trade History',exact:true}).click();
+    assert.equal(await dash.isVisible(),false);
+    assert.equal(await comps.getByLabel('Sort').inputValue(),'old');
+    assert.match(await firstCard.innerText(),/Dontayvion Wicks/);
     const compSearch=comps.getByLabel('Search');
     await compSearch.fill('2024 3.06');
     assert.deepEqual(await comps.locator('article').evaluateAll(cards=>cards.map(c=>c.dataset.tradeId)),['1112972595529498624']);
@@ -190,12 +216,12 @@ async function check(browser, width) {
     await comps.getByText('More filters',{exact:true}).click();
     await comps.getByLabel('Trade type').selectOption('players');
     assert.match(await status.textContent(), new RegExp(`of ${playerOnlyCount} matching trades`));
-    await comps.getByLabel('Season').selectOption('2025');
+    await comps.locator('#logCompHistory').getByLabel('Season').selectOption('2025');
     assert.ok(await comps.locator('article h3').count());
     assert.ok((await comps.locator('article h3').allTextContents()).every(t => /2025$/.test(t)));
     assert.match(await comps.locator('article').first().textContent(), /Different format from latest/);
     const gradeFilter=comps.getByLabel('Grade status');
-    await comps.getByLabel('Season').selectOption('all');
+    await comps.locator('#logCompHistory').getByLabel('Season').selectOption('all');
     await comps.getByLabel('Trade type').selectOption('all');
     const gradedCount=Object.values(grades.grades).filter(g=>g.team_status==='graded').length;
     const openCount=Object.values(grades.grades).filter(g=>g.team_status==='open_picks').length;
@@ -211,7 +237,7 @@ async function check(browser, width) {
     await teamPicker.selectOption('');
     await gradeFilter.selectOption('all');
     await comps.getByLabel('Trade type').selectOption('players');
-    await comps.getByLabel('Season').selectOption('2025');
+    await comps.locator('#logCompHistory').getByLabel('Season').selectOption('2025');
     const person = testReceipt.sides.find(s => s.received_players.length).received_players[0].name;
     const search = comps.getByLabel('Search');
     await search.fill(width === 320 ? 'Untrusted Name' : person);
@@ -257,6 +283,21 @@ async function check(browser, width) {
     await comps.getByRole('button',{name:'Show all trades'}).click();
     assert.match(await status.textContent(),new RegExp('of '+count+' matching trades'));
     await page.locator('button[data-td-tab="build"]').click();
+    if(width===320){
+      failGrades=true;
+      await page.goto('https://log-comps-test.invalid/index.html?comps=dashboard#trade-comps',{waitUntil:'load'});
+      const retryDash=comps.getByRole('button',{name:'Retry dashboard data'});
+      await retryDash.waitFor({state:'visible'});
+      assert.equal(await dash.locator('.log-dashboard-metric').first().locator('dd').first().textContent(),String(count));
+      assert.match(await dash.innerText(),/Point grades could not load/);
+      failGrades=false;
+      await retryDash.click();
+      await page.waitForFunction(()=>document.querySelector('#logCompDashboard [role=status]')?.textContent.startsWith('Points through'));
+      await dash.locator('.log-dashboard-flips a').first().click();
+      await page.waitForFunction(()=>document.querySelector('#logCompHistory')&&!document.querySelector('#logCompHistory').hidden&&document.querySelectorAll('#logCompHistory article').length===1);
+      assert.equal(await dash.isVisible(),false);
+      assert.equal(await comps.locator('article').count(),1);
+    }
     assert.deepEqual(errors,[]);
   } finally {
     await page.close();
