@@ -199,8 +199,25 @@ async function check(browser, width) {
     await page.goto('https://log-comps-test.invalid/index.html#trade-comps', {waitUntil:'load'});
     await page.waitForFunction(() => document.documentElement.dataset.tradeDeskTab === 'comps');
     assert.equal(await comps.isVisible(),true);
-    await page.locator('button[data-td-tab="build"]').click();
     assert.deepEqual(await page.evaluate(() => [sideTotal('A'),sideTotal('B'),tradeVerdictTotals()]),initialTrade);
+    await page.goto('https://log-comps-test.invalid/index.html?trade=1112871152503861248#trade-comps',{waitUntil:'load'});
+    await page.waitForFunction(() => document.querySelector('.log-trade-grade-status')?.dataset.scored);
+    assert.deepEqual(await comps.locator('article').evaluateAll(cards=>cards.map(c=>c.dataset.tradeId)),['1112871152503861248']);
+    const receiptLink=await comps.getByRole('link',{name:/Link to trade on/}).getAttribute('href');
+    assert.equal(new URL(receiptLink).searchParams.get('trade'),'1112871152503861248');
+    assert.equal(new URL(receiptLink).hash,'#trade-comps');
+    assert.match(await firstCard.innerText(),/Jahmyr Gibbs/);
+    await comps.getByRole('button',{name:'Show all trades'}).click();
+    assert.match(await status.textContent(),new RegExp('of '+count+' matching trades'));
+    assert.equal(await page.evaluate(()=>new URL(location.href).searchParams.has('trade')),false);
+    assert.match(await firstCard.innerText(),/Dontayvion Wicks/);
+    await page.goto('https://log-comps-test.invalid/index.html?trade=999999999999999999#trade-comps',{waitUntil:'load'});
+    await page.waitForFunction(() => document.querySelector('.log-trade-grade-status')?.dataset.scored);
+    assert.match(await status.textContent(),/Trade not found/);
+    assert.equal(await comps.locator('article').count(),0);
+    await comps.getByRole('button',{name:'Show all trades'}).click();
+    assert.match(await status.textContent(),new RegExp('of '+count+' matching trades'));
+    await page.locator('button[data-td-tab="build"]').click();
     assert.deepEqual(errors,[]);
   } finally {
     await page.close();

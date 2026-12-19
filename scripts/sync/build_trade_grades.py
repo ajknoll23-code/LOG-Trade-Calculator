@@ -90,10 +90,15 @@ def make_pick_map(season, draft, rosters, picks, moves):
             raise ValueError(f"Conflicting {season} draft custody")
         final[key]=val
     actual = {}
+    used_overall = set()
     for p in picks:
         key=(p["round"],p["draft_slot"])
         if key in actual or not 1<=key[0]<=rounds or key[1] not in slots or p["roster_id"] not in slots:
             raise ValueError(f"Conflicting {season} draft results")
+        overall=p.get("pick_no")
+        if type(overall) is not int or not (key[0]-1)*n < overall <= key[0]*n or overall in used_overall:
+            raise ValueError(f"Invalid or duplicate {season} overall pick number")
+        used_overall.add(overall)
         actual[key]=p
     candidates={slot:[origin for origin in slots if
                      (slot not in known or known[slot]==origin) and
@@ -303,8 +308,10 @@ def trade_grade(trade, picks, weeks, receipts, kickoffs, played_drafts, starters
     team_states={a["team_status"] for s in sides for a in s["assets"]}
     status="incomplete" if states-{"scored","pending_pick","not_scored"} else (
         "open_picks" if "pending_pick" in states else "graded")
+    # A missing career-points kickoff must not turn a trade with an
+    # unresolved pick from Open into Graded in the separate team standings.
     team_status="incomplete" if team_states-{"scored","pending_pick","pick_moved","not_scored"} else (
-        "open_picks" if status=="open_picks" else "graded")
+        "open_picks" if "pending_pick" in states else "graded")
     def scores(field):
         if not legitimate:return [],None
         leading=max(s[field] for s in sides)

@@ -26,6 +26,10 @@ class Grades(unittest.TestCase):
         self.assertEqual(p["2026",2,1]["drafted_by"],1)
         with self.assertRaises(ValueError):
             make_pick_map("2026",d,owners,actual,[{"round":1,"roster_id":1,"owner_id":3}])
+        for wrong in (actual[1]["pick_no"],13,True,None):
+            corrupt=[{**actual[0],"pick_no":wrong},*actual[1:]]
+            with self.assertRaisesRegex(ValueError,"overall pick number"):
+                make_pick_map("2026",d,owners,corrupt,moved)
 
     def test_kickoff_not_trade_week_controls_earned_points(self):
         weeks={("2026",1):{"min":100,"max":200},("2026",2):{"min":300,"max":400}}
@@ -48,6 +52,18 @@ class Grades(unittest.TestCase):
         self.assertIsNone(g["sides"][1]["assets"][0]["points"])
         t["completed"]=None
         self.assertEqual(trade_grade(t,{}, {},{},{},{"2026"},{},EMPTY)["status"],"incomplete")
+
+    def test_partial_career_points_cannot_close_a_future_pick_trade(self):
+        trade={"transaction_id":"10","league_season":"2026","created":100,"completed":150,"sides":[
+            {"roster_id":1,"received_players":[{"player_id":"1","name":"A"}],"received_picks":[],"received_faab":[]},
+            {"roster_id":2,"received_players":[],"received_picks":[{"season":"2027","round":1,"original_roster_id":1}],"received_faab":[]}]}
+        week=("2026",1)
+        for exits in ({},{("2027",1,1,2):[(250,11)]}):
+            g=trade_grade(trade,{}, {week:{"min":100,"max":200}},
+                          {week:(lambda pid:500,{"1"})},{},{"2026"},
+                          {week:{1:{},2:{}}},{"pick":exits,"player":{}})
+            self.assertEqual(g["status"],"incomplete")
+            self.assertEqual(g["team_status"],"open_picks")
 
     def test_official_lineup_ignores_bench_and_weeks_without_a_matchup(self):
         rows=[{"roster_id":i,"matchup_id":(1 if i in (1,2) else None),

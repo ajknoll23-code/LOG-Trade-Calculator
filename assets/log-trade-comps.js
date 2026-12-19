@@ -320,6 +320,12 @@
     }
     return li;
   }
+  function tradePermalink(id) {
+    const url=new URL(window.location.href);
+    url.searchParams.set('trade',id);
+    url.hash='trade-comps';
+    return url.href;
+  }
   function card(trade, seasons, newestSeason, grade, names) {
     const article=text('article',null,'log-trade-comp-card');
     article.dataset.tradeId=trade.transaction_id;
@@ -329,7 +335,11 @@
     if(trade.when){
       const dt=text('time',dateFormat.format(trade.when));
       dt.dateTime=new Date(trade.when).toISOString();
-      title.append(dt);
+      const link=text('a',null,'log-trade-receipt-link');
+      link.href=tradePermalink(trade.transaction_id);
+      link.setAttribute('aria-label','Link to trade on '+dt.textContent);
+      link.append(dt);
+      title.append(link);
       if(!trade.validCompletion)title.append(' (submitted)');
     } else title.textContent='Date unavailable';
     const teamStatus=grade?.team_status;
@@ -469,11 +479,30 @@
     const teamFilterSummary=text('p');
     const clearTeam=text('button','Clear team'); clearTeam.type='button';
     teamFilter.append(teamFilterSummary,clearTeam);
-    body.append(board,historyTitle,teamFilter,filters,listInfo,help,retryGrades,retry,list,more);
+    const directTrade=text('div',null,'log-linked-trade'); directTrade.hidden=true;
+    const directLabel=text('p','Showing one linked trade');
+    const clearDirect=text('button','Show all trades'); clearDirect.type='button';
+    directTrade.append(directLabel,clearDirect);
+    body.append(board,historyTitle,directTrade,teamFilter,filters,listInfo,help,retryGrades,retry,list,more);
     pane.append(details);
     let archive = null;
     let loading = false, gradeLoading=false, gradeData=null;
     let shown=PAGE_SIZE, selectedTeam=null, lastBoard=null;
+    const linkParam=new URL(window.location.href).searchParams.get('trade');
+    let linkedId=typeof linkParam==='string'&&/^\d{15,22}$/.test(linkParam)?linkParam:null;
+    const clearLinked=()=>{
+      if(!linkedId)return;
+      linkedId=null;
+      const url=new URL(window.location.href);
+      url.searchParams.delete('trade');
+      window.history.replaceState(window.history.state,'',url);
+    };
+    clearDirect.addEventListener('click',()=>{
+      clearLinked();
+      shown=PAGE_SIZE;
+      render();
+      search.focus({preventScroll:true});
+    });
     const showHistory=()=>{
       const sticky=document.querySelector('.log-app-shell.td-reorg-shell');
       historyTitle.style.scrollMarginTop=((sticky?.getBoundingClientRect().height||0)+12)+'px';
@@ -488,6 +517,7 @@
       team.focus();
     });
     team.addEventListener('change',()=>{
+      clearLinked();
       const id=Number(team.value);
       selectedTeam=lastBoard?.standings.some(r=>r.id===id)?id:null;
       shown=PAGE_SIZE;
@@ -516,6 +546,7 @@
         button.setAttribute('aria-label','Show '+r.name+' trades');
         button.append(text('span',r.rank==null?'—':String(r.rank),'log-leader-rank'),text('span',r.name));
         button.addEventListener('click',()=>{
+          clearLinked();
           selectedTeam=r.id;
           search.value='';
           shape.value='all';
@@ -556,7 +587,9 @@
       if(!lastBoard)renderLeaderboard();
       const accepted=lastBoard.accepted;
       renderTeamFilter();
+      directTrade.hidden=!linkedId;
       const matching = archive.trades.filter(t => {
+        if(linkedId)return t.transaction_id===linkedId;
         const g=accepted.get(t.transaction_id);
         if(slots.length){
           const codes=new Set(g?.sides.flatMap(s=>s.assets.map(exactPickSlot)).filter(Boolean));
@@ -585,7 +618,8 @@
       const newestSeason = archive.seasons.get([...archive.seasons.keys()].sort().at(-1));
       const visible = matching.slice(0,shown);
       list.replaceChildren(...visible.map(t => card(t, archive.seasons, newestSeason, accepted.get(t.transaction_id), archive.teamNames)));
-      status.textContent = matching.length === 0 ? 'No completed trades match these filters.' :
+      directLabel.textContent=matching.length?'Showing one linked trade':'This linked trade is not in the archive.';
+      status.textContent = matching.length === 0 ? (linkedId?'Trade not found.':'No completed trades match these filters.') :
         `Showing ${visible.length} of ${matching.length} matching trades`;
       more.hidden = visible.length >= matching.length;
     }
@@ -601,6 +635,7 @@
         freshness.textContent = archive.synced ? `Archive refreshed ${dateFormat.format(archive.synced)}.` : '';
         filters.hidden = false;
         render();
+        if(linkedId)showHistory();
         loadGrades();
       } catch (_error) {
         archive = null;
@@ -632,6 +667,7 @@
     }
     retryGrades.addEventListener('click',loadGrades);
     [search,year,shape,order].forEach(el => el.addEventListener(el === search ? 'input' : 'change', () => {
+      clearLinked();
       shown = PAGE_SIZE;
       if(el===year)renderLeaderboard();
       render();
