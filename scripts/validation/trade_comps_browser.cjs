@@ -134,6 +134,27 @@ async function check(browser, width) {
     await teamPicker.selectOption('');
     assert.equal(await comps.locator('.log-active-team').isVisible(),false);
     const compSearch=comps.getByLabel('Search');
+    await compSearch.fill('2024 3.06');
+    assert.deepEqual(await comps.locator('article').evaluateAll(cards=>cards.map(c=>c.dataset.tradeId)),['1112972595529498624']);
+    assert.equal(await firstCard.locator('.log-scorecell').count(),4);
+    const geometry=await firstCard.evaluate(article=>{
+      const sides=[...article.querySelectorAll('.log-trade-comp-side')];
+      const a=sides[0].getBoundingClientRect(),b=sides[1].getBoundingClientRect();
+      return {sides:[a.x,a.right,b.left,a.top,b.top],fits:
+        [...article.querySelectorAll('.log-scorecell')].map(cell=>{
+          const flex=getComputedStyle(cell).display==='flex';
+          const value=cell.querySelector('dd'), range=document.createRange();
+          range.selectNodeContents(value);
+          const number=range.getBoundingClientRect();
+          const label=cell.querySelector('dt').getBoundingClientRect();
+          return [value.textContent, flex, label.right, number.left, number.right, cell.closest('.log-trade-grade-compare').getBoundingClientRect().right];
+        })};
+    });
+    assert.equal(geometry.sides[1]<=geometry.sides[2]+1&&Math.abs(geometry.sides[3]-geometry.sides[4])<1&&geometry.fits.every(([,flex,label,right,numEnd,boxEnd])=>(!flex||label<=right+1)&&numEnd<=boxEnd+1),true,JSON.stringify({width,geometry}));
+    assert.equal(await firstCard.locator('.log-score-more').isVisible(),true);
+    if(process.env.COMPS_SCORECARD_SCREENSHOT && width===390){
+      await firstCard.screenshot({path:process.env.COMPS_SCORECARD_SCREENSHOT,style:'.log-app-shell{visibility:hidden!important}'});
+    }
     await compSearch.fill('Gibbs 2024 2.12');
     assert.deepEqual(await comps.locator('article').evaluateAll(cards=>cards.map(c=>c.dataset.tradeId)),['1112871152503861248']);
     assert.match(await firstCard.locator('.log-score-asset-meta').allTextContents().then(x=>x.join(' ')),/2024 2\.12/);
