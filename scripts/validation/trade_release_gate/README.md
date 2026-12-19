@@ -32,3 +32,61 @@ This is an independent static snapshot check, not an automatic deploy button
 or browser test. A release still needs the repository regression suite,
 its roster-loading and saved-quote checks, and a verified deployment.
 A broad model successor requires a different formal review.
+
+## Full runtime quote release check
+
+Repo Regression Checks runs this on pull requests, using their merge base
+and the candidate's committed roster receipts. Scheduled Data Refresh also
+runs it before publishing changes to the calculator's HTML. It is read-only
+with respect to prices. It does not intercept other direct pushes or stand
+in for branch protection.
+
+```sh
+base=$(mktemp -d)
+git archive BASE_SHA index.html data/league_rosters.json data/my_roster.json | tar -x -C "$base"
+node scripts/validation/trade_release_gate/check_quote_release.cjs \
+  --base "$base" --candidate . --as-of 2026-12-19 --out /tmp/quote-review.json
+```
+
+Use the same explicit UTC day on both boards. The report covers the full
+static database and the roster hydrations in both orders; it does not
+call real-time feeds. Nonpositive or invalid quotes and new duplicate IDs
+fail closed. Identity/position changes, removed static quotes and FV moves
+of both 250+ FV and 15%+ require review. Exact unique IDs are preferred;
+same-key comparisons without a unique ID are labeled as such. New entries
+and departures from the roster-hydrated board are listed separately. Flags
+show the before/after quote and age, role, production, and override inputs.
+These thresholds are release tripwires, not evidence of predictive quality.
+
+For intentional changes, save a dated review file at
+`scripts/validation/trade_release_gate/reviews/YYYY-MM-DD.json` and include
+it in the same PR for review. CI uses the UTC date unless the PR changed
+one dated review file, in which case both boards are pinned to that
+review date. The file is a list of objects with an exact `signature` from
+the report and a written `reason` for each sign-off. Sign-offs cannot
+suppress invalid quotes or new duplicate IDs. They approve only the
+exact before/after pair and board, not a player or a broad price change.
+
+External rankings are optional and advisory. Pass a saved, permitted
+snapshot with `--market /tmp/source.json` once per source. Example format:
+
+```json
+{
+  "source": "provider-name",
+  "asOf": "2026-12-19",
+  "format": {"teams": 12, "qbSlots": 2, "ppr": 0.5, "tePremium": 0, "dynasty": true, "scope": "offense"},
+  "players": [{"id": "9221", "pos": "RB", "value": 100}]
+}
+```
+
+For IDP, use `"scope":"idp"` and `"idpScoring":"LOG"` only when the
+source matches LOG scoring, not just because it offers a balanced preset.
+Use only exact Sleeper IDs and primary positions. Percentile ranks are
+computed within each shared position cohort (minimum 15 matches and five
+distinct provider values). A 25-point gap is a review lead, not a
+repricing instruction. One-source flags are labeled; agreement from
+multiple sources is not independent validation. No external snapshots,
+paid projections, or source data are uploaded by CI. The one-off offense
+audit used [FantasyCalc](https://fantasycalc.com/trade-value-chart);
+[Dynasty Dealer lists IDP rankings](https://www.dynastydealer.com/rankings/idp),
+but its scoring presets are not automatically treated as a LOG match.

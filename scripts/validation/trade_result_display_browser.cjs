@@ -92,6 +92,19 @@ async function checkViewport(browser, width) {
       await requireText(page,'tradeResultRawHeading','Raw FV · used for verdict');
     }
 
+    for (const [piece,visible] of [[298,false],[299,true],[300,true],[301,false]]){
+      const pair=[[5000],[3300,3100,piece]];
+      const result=await setTrade(page,pair);
+      if(old) assert.deepEqual(result,await setTrade(old.page,pair));
+      const warning=page.locator('#packageBoundaryStatus .package-adjustment-warning');
+      assert.equal(await warning.isVisible(),visible);
+      if(visible){
+        assert.match(await warning.innerText(),/Near a package cutoff/i);
+        const box=await warning.boundingBox();
+        assert.ok(box && box.x>=0 && box.x+box.width<=width+1,'Cutoff warning overflows');
+      }
+    }
+
     // Exercise the actual button in the mobile/desktop entry point after a complete trade.
     await page.locator('#resetBtn').click();
     const empty = await page.evaluate(() => [sideTotal('A'),sideTotal('B')]);
