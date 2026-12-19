@@ -193,9 +193,11 @@ For the detailed current project state and known backlog, see:
 ### Trade Comps production grades
 
 The separate Trade Comps tab lists completed LOG trades from the 2024 startup onward.
-Grades count each received asset's NFL regular-season production after the deal,
-using the LOG scoring rules from each season. They are not lineup totals and
-never affect prices. A pick follows its exact season, round and original roster
+Each trade shows two grades. Team points are official starter points in scored LOG
+matchups for the receiving franchise, ending at the first verified departure of
+the player or pick. Bench, byes without a matchup, and later reacquisitions do
+not count. Total points are each asset’s NFL regular-season production after
+the deal, using the LOG scoring rules from each season. Neither affects prices. A pick follows its exact season, round and original roster
 to the official draft selection, even if another roster later made that pick.
 Undrafted assets and uncertain evidence remain open rather than becoming zero-point
 losses. Weeks refresh on Wednesdays after NFL results settle; use **Oldest first**
