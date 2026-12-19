@@ -431,6 +431,9 @@
     const shape = text('select');
     [['all','All trades'],['picks','With draft picks'],['players','Players only'],['faab','With FAAB']]
       .forEach(([value,label]) => option(shape, value, label));
+    const outcomeFilter=text('select');
+    [['all','All statuses'],['graded','Graded'],['open_picks','Open picks'],['unsettled','Partial or pending']]
+      .forEach(([value,label])=>option(outcomeFilter,value,label));
     const order = text('select');
     [['old','Oldest first'],['new','Newest first'],['team','Team point gap'],['margin','Total point gap']]
       .forEach(([value,label])=>option(order,value,label));
@@ -438,7 +441,7 @@
     option(order,'worst-team','Worst for this team');
     const filterOptions=text('details',null,'log-score-options');
     const filterFields=text('div',null,'log-score-filter-fields');
-    filterFields.append(labeled('Season',year),labeled('Trade type',shape));
+    filterFields.append(labeled('Season',year),labeled('Trade type',shape),labeled('Grade status',outcomeFilter));
     filterOptions.append(text('summary','More filters'),filterFields);
     const searchField=labeled('Search',search);
     searchField.classList.add('log-trade-search-field');
@@ -550,6 +553,7 @@
           selectedTeam=r.id;
           search.value='';
           shape.value='all';
+          outcomeFilter.value='all';
           shown=PAGE_SIZE;
           render();
           showHistory();
@@ -591,6 +595,9 @@
       const matching = archive.trades.filter(t => {
         if(linkedId)return t.transaction_id===linkedId;
         const g=accepted.get(t.transaction_id);
+        const outcome=g?.team_status;
+        if(outcomeFilter.value==='unsettled' && (outcome==='graded'||outcome==='open_picks'))return false;
+        if(outcomeFilter.value!=='all'&&outcomeFilter.value!=='unsettled'&&outcomeFilter.value!==outcome)return false;
         if(slots.length){
           const codes=new Set(g?.sides.flatMap(s=>s.assets.map(exactPickSlot)).filter(Boolean));
           if(!slots.every(code=>codes.has(code)))return false;
@@ -666,7 +673,7 @@
       }finally{gradeLoading=false;}
     }
     retryGrades.addEventListener('click',loadGrades);
-    [search,year,shape,order].forEach(el => el.addEventListener(el === search ? 'input' : 'change', () => {
+    [search,year,shape,outcomeFilter,order].forEach(el => el.addEventListener(el === search ? 'input' : 'change', () => {
       clearLinked();
       shown = PAGE_SIZE;
       if(el===year)renderLeaderboard();
