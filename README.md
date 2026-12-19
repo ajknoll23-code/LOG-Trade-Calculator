@@ -189,3 +189,15 @@ Any modeling change should be scoped, audited, and validated independently.
 For the detailed current project state and known backlog, see:
 
 `docs/current/PROJECT_CHECKPOINT.md`
+
+### Trade Comps production grades
+
+The separate Trade Comps tab lists completed LOG trades from the 2024 startup onward.
+Grades count each received asset's NFL regular-season production after the deal,
+using the LOG scoring rules from each season. They are not lineup totals and
+never affect prices. A pick follows its exact season, round and original roster
+to the official draft selection, even if another roster later made that pick.
+Undrafted assets and uncertain evidence remain open rather than becoming zero-point
+losses. Weeks refresh on Wednesdays after NFL results settle; use **Oldest first**
+to see the startup deals. The data can be rebuilt with
+`python scripts/sync/build_trade_grades.py`.
