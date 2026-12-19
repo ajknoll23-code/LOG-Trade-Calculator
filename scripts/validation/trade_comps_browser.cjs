@@ -77,19 +77,26 @@ async function check(browser, width) {
     const status = comps.getByRole('status').first();
     await page.waitForFunction(n => document.querySelector('#logTradeComps [role=status]')
       .textContent.includes('of '+n+' matching trades'),count);
-    await page.waitForFunction(()=>document.querySelector('.log-trade-grade-status')?.textContent.includes('trades scored to date'));
+    await page.waitForFunction(n=>document.querySelector('.log-trade-grade-status')?.dataset.scored===String(n),count);
     await comps.getByLabel('Sort').selectOption('old');
     const firstCard = comps.locator('article').first();
     assert.match(await firstCard.textContent(),/Dontayvion Wicks/);
     assert.match(await firstCard.textContent(),/Carl Granderson/);
-    assert.match(await firstCard.textContent(),/later used by Roster #/);
-    const firstBody=await firstCard.textContent();
-    assert.ok(firstBody.includes(new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(first.margin)));
-    assert.match(firstBody,/Receiving teams: tied on points to date/);
-    assert.match(firstBody,/All production: Roster #8 leads/);
-    assert.match(firstBody,/pick moved before it was used/);
-    assert.equal(await firstCard.locator('dt').filter({hasText:'Team points'}).count(),2);
-    assert.equal(await firstCard.locator('dt').filter({hasText:'Total since trade'}).count(),2);
+    const firstBody=await firstCard.innerText();
+    assert.match(firstBody,/Jun 25, 2024/);
+    assert.match(firstBody,/Team pts tied/);
+    assert.deepEqual(await firstCard.locator('h4').allTextContents(),['Just Run Power','Dynasty Quest']);
+    assert.deepEqual(await firstCard.locator('dd').allTextContents(),['0.00','198.90','0.00','415.75']);
+    assert.deepEqual(await firstCard.locator('.log-score-asset-name').allTextContents(),['Dontayvion Wicks','Carl Granderson']);
+    assert.doesNotMatch(firstBody,/moved again before the draft/);
+    if(process.env.COMPS_SCREENSHOT && width===390) await firstCard.screenshot({path:process.env.COMPS_SCREENSHOT});
+    await firstCard.getByText('Trade details',{exact:true}).click();
+    const expanded=await firstCard.innerText();
+    assert.match(expanded,/Dynasty Quest leads in total points by 216.85/);
+    assert.match(expanded,/moved again before the draft/);
+    assert.doesNotMatch(await firstCard.locator('h4').allTextContents().then(x=>x.join(' ')),/Roster #/);
+    await comps.getByLabel('Search').fill('Dynasty Quest');
+    assert.match(await firstCard.locator('h4').allTextContents().then(x=>x.join(' ')),/Dynasty Quest/);
     await comps.getByLabel('Search').fill('Dontayvion Wicks');
     assert.match(await comps.locator('article').first().textContent(), /Dontayvion Wicks/);
     await comps.getByLabel('Search').fill('');
@@ -97,11 +104,12 @@ async function check(browser, width) {
     assert.equal(await comps.locator('article').count(),12);
     await comps.getByRole('button',{name:'Show more'}).click();
     assert.equal(await comps.locator('article').count(),24);
+    await comps.getByText('More filters',{exact:true}).click();
     await comps.getByLabel('Trade type').selectOption('players');
     assert.match(await status.textContent(), new RegExp(`of ${playerOnlyCount} matching trades`));
     await comps.getByLabel('Season').selectOption('2025');
     assert.ok(await comps.locator('article h3').count());
-    assert.ok((await comps.locator('article h3').allTextContents()).every(t => t.startsWith('2025')));
+    assert.ok((await comps.locator('article h3').allTextContents()).every(t => /2025$/.test(t)));
     assert.match(await comps.locator('article').first().textContent(), /Different format from latest/);
     const person = testReceipt.sides.find(s => s.received_players.length).received_players[0].name;
     const search = comps.getByLabel('Search');
@@ -109,7 +117,7 @@ async function check(browser, width) {
     assert.ok(await comps.locator('article').count());
     assert.equal(await comps.locator('article img').count(),0);
     assert.match(await comps.locator('article').first().textContent(),
-      width === 320 ? /<img src=x onerror=alert\(1\)>/ : /Roster #\d+ received/);
+      width === 320 ? /<img src=x onerror=alert\(1\)>/ : /Received/);
     assert.equal(await search.evaluate(el => document.activeElement === el), true);
     const box = await comps.boundingBox();
     assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1);

@@ -12,6 +12,19 @@ spec.loader.exec_module(sync)
 
 
 class TradeCompsArchiveTests(unittest.TestCase):
+    def test_season_team_names_are_additive_and_use_only_public_labels(self):
+        labels=sync.team_labels({
+            1:{"team_name":" Just Run Power ","owner_username":"not stored"},
+            2:{"team_name":None},
+            3:{"team_name":"   "},
+            4:{"team_name":"<respectable team name>"},
+        })
+        self.assertEqual(labels,{"1":"Just Run Power","4":"<respectable team name>"})
+        archive=sync.build_archive([{"season":"2024"}],[],0,{"2024":labels})
+        self.assertEqual(archive["team_labels_by_season"],{"2024":labels})
+        self.assertEqual(archive["trade_comps"],[])
+        self.assertEqual(archive["trades_with_picks"],[])
+
     def test_sync_keeps_players_picks_faab_and_legacy_subset(self):
         player_swap = {
             "transaction_id": "101",
