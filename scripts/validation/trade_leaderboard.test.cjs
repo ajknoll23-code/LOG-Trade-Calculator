@@ -44,3 +44,41 @@ test('per-team grades use club points, not career production',()=>{
   const initial=archive.trades.find(t=>t.transaction_id==='1111360850427785216');
   assert(initial.sides.every(s=>sideGrade(matchGrade(initial,gradeData),s.roster_id)==='Tie'));
 });
+
+const {exactPickSlot,searchParts,teamDelta,compareTeamTrades}=require('../../assets/log-trade-comps');
+test('exact draft codes derive from verified overall picks, not draft seats or original roster IDs',()=>{
+  const {accepted}=leaderboardRows(archive,gradeData);
+  const forTrade=id=>accepted.get(id).sides.flatMap(s=>s.assets);
+  assert.equal(exactPickSlot(forTrade('1112871152503861248').find(a=>a.name==='Jahmyr Gibbs')),'2024 2.12');
+  assert.equal(exactPickSlot(forTrade('1111360850427785216').find(a=>a.name==='Dontayvion Wicks')),'2024 33.02');
+  assert.equal(exactPickSlot(forTrade('1111360850427785216').find(a=>a.name==='Carl Granderson')),'2024 33.01');
+  assert.equal(exactPickSlot({type:'pick',season:'2024',round:2,overall:25,name:'Wrong round'}),'');
+  assert.equal(exactPickSlot({type:'pick',season:'2024',round:2,overall:24}),'');
+  const picks=[...accepted.values()].flatMap(g=>g.sides.flatMap(s=>s.assets)).filter(a=>a.type==='pick');
+  assert.ok(picks.length>0);
+  assert.ok(picks.every(p=>p.name?Boolean(exactPickSlot(p)):!exactPickSlot(p)));
+});
+test('pick searches preserve exact slots and ordinary name terms',()=>{
+  assert.deepEqual(searchParts('Gibbs 2024 02.12'),{slots:['2024 2.12'],terms:['gibbs']});
+  assert.deepEqual(searchParts('2024 3.6 + 2025 2.09'),{slots:['2024 3.06','2025 2.09'],terms:[]});
+  assert.deepEqual(searchParts('2024 2.13'),{slots:[null],terms:[]});
+  assert.deepEqual(searchParts('2024 Wicks'),{slots:[],terms:['2024','wicks']});
+});
+test('signed two-team rankings put missing or unresolved deals below every completed result',()=>{
+  const {accepted}=leaderboardRows(archive,gradeData);
+  for(let roster=1;roster<=12;roster++){
+    const scoped=archive.trades.filter(t=>t.sides.some(s=>s.roster_id===roster));
+    const expected=scoped.filter(t=>accepted.get(t.transaction_id)?.team_status==='graded').map(t=>{
+      const [own,opp]=[true,false].map(own=>accepted.get(t.transaction_id).sides.find(s=>(s.roster_id===roster)===own));
+      const number=Math.round((own.team_points-opp.team_points)*100);
+      assert.equal(teamDelta(accepted.get(t.transaction_id),roster),number);
+      return number;
+    });
+    for(const worst of [false,true]){
+      const actual=scoped.slice().sort((a,b)=>compareTeamTrades(a,b,accepted,roster,worst))
+        .map(t=>teamDelta(accepted.get(t.transaction_id),roster));
+      assert.deepEqual(actual.slice(0,expected.length),expected.slice().sort((a,b)=>worst?a-b:b-a));
+      assert(actual.slice(expected.length).every(value=>value===null));
+    }
+  }
+});

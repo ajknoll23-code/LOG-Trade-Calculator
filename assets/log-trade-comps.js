@@ -258,6 +258,38 @@
   function pickName(p) {
     return p.draft_type==='startup' ? `${p.season} Startup R${p.round}` : `${p.season} Round ${p.round}`;
   }
+  // LOG uses 12 seats in its verified draft archive. Overall selection,
+  // not the originating roster or a Sleeper draft seat, determines the slot.
+  const DRAFT_SEATS=12;
+  const slotCode=(year,round,slot)=>year+' '+round+'.'+String(slot).padStart(2,'0');
+  function exactPickSlot(a) {
+    if(a?.type!=='pick'||typeof a.name!=='string'||!a.name.trim()||
+        !/^20\d{2}$/.test(String(a.season))||!hasInt(a.round,50)||!hasInt(a.overall,1000))return '';
+    const within=a.overall-DRAFT_SEATS*(a.round-1);
+    return hasInt(within,DRAFT_SEATS)?slotCode(a.season,a.round,within):'';
+  }
+  function searchParts(value) {
+    const slots=[];
+    const rest=value.replace(/\b(20\d{2})\s+(\d{1,2})\.(\d{1,2})\b(?!\.)/g,(_match,year,r,s)=>{
+      const round=Number(r),slot=Number(s);
+      slots.push(hasInt(round,50)&&hasInt(slot,DRAFT_SEATS)?slotCode(year,round,slot):null);
+      return ' ';
+    });
+    return {slots,terms:normalized(rest).split(/\s+/).filter(Boolean)};
+  }
+  function teamDelta(grade,roster) {
+    if(grade?.team_status!=='graded'||grade.sides.length!==2)return null;
+    const own=grade.sides.find(side=>side.roster_id===roster);
+    const other=grade.sides.find(side=>side.roster_id!==roster);
+    if(!own||!other||!Number.isFinite(own.team_points)||!Number.isFinite(other.team_points))return null;
+    return Math.round(own.team_points*100)-Math.round(other.team_points*100);
+  }
+  function compareTeamTrades(a,b,accepted,roster,worst) {
+    const x=teamDelta(accepted.get(a.transaction_id),roster),y=teamDelta(accepted.get(b.transaction_id),roster);
+    if(x===null&&y!==null)return 1;
+    if(y===null&&x!==null)return -1;
+    return (x===null?0:worst?x-y:y-x)||b.when-a.when||a.transaction_id.localeCompare(b.transaction_id);
+  }
   function scoreValue(n) {
     return Number.isFinite(n) ? fmtPoints(n) : '—';
   }
@@ -278,7 +310,7 @@
     const label=a.type==='faab' ? '$'+a.amount+' FAAB' : (a.name || pickName(a));
     li.append(text('strong',label,'log-score-asset-name'));
     if(a.type==='pick') {
-      const meta=a.name ? pickName(a) : a.status==='pending_pick' ? 'Not drafted yet' : 'Draft pick';
+      const meta=a.name ? (exactPickSlot(a)||pickName(a)) : a.status==='pending_pick' ? 'Not drafted yet' : 'Draft pick';
       li.append(text('small',meta,'log-score-asset-meta'));
     }
     if(graded && a.type!=='faab' && (Number.isFinite(a.team_points)||Number.isFinite(a.points))){
@@ -331,9 +363,9 @@
         list.append(assetRow(a,showIndividual));
         if(a.type==='pick'){
           const pickTeam=teamName(names,String(a.season),a.original_roster_id);
-          let path=pickName(a)+' · via '+pickTeam;
+          let path=(exactPickSlot(a)||pickName(a))+' · via '+pickTeam;
           if(a.name){
-            path += ' · #'+a.overall+' became '+a.name;
+            path += ' · #'+a.overall+' overall became '+a.name;
             if(a.drafted_by!==side.roster_id)
               path += ' · drafted by '+teamName(names,String(a.season),a.drafted_by);
           }
@@ -382,7 +414,7 @@
     const filters = text('div', null, 'log-trade-comp-filters');
     const search = text('input');
     search.type = 'search';
-    search.placeholder = 'Player, team or pick year';
+    search.placeholder = 'Player, team or 2024 2.12';
     search.autocomplete = 'off';
     const team=text('select'); team.setAttribute('aria-label','Team'); option(team,'','All teams');
     const year = text('select'); option(year, 'all', 'All seasons');
@@ -392,6 +424,8 @@
     const order = text('select');
     [['old','Oldest first'],['new','Newest first'],['team','Team point gap'],['margin','Total point gap']]
       .forEach(([value,label])=>option(order,value,label));
+    option(order,'best-team','Best for this team');
+    option(order,'worst-team','Worst for this team');
     const filterOptions=text('details',null,'log-score-options');
     const filterFields=text('div',null,'log-score-filter-fields');
     filterFields.append(labeled('Season',year),labeled('Trade type',shape));
@@ -500,6 +534,11 @@
     }
     function renderTeamFilter(){
       team.value=selectedTeam===null?'':String(selectedTeam);
+      for(const item of order.options){
+        if(item.value!=='best-team'&&item.value!=='worst-team')continue;
+        item.hidden=item.disabled=selectedTeam===null;
+      }
+      if(selectedTeam===null&&(order.value==='best-team'||order.value==='worst-team'))order.value='old';
       teamFilter.hidden=selectedTeam===null;
       if(selectedTeam===null)return;
       const r=lastBoard?.standings.find(r=>r.id===selectedTeam);
@@ -513,12 +552,16 @@
 
     function render() {
       if (!archive) return;
-      const terms = normalized(search.value).split(/\s+/).filter(Boolean);
+      const {terms,slots}=searchParts(search.value);
       if(!lastBoard)renderLeaderboard();
       const accepted=lastBoard.accepted;
       renderTeamFilter();
       const matching = archive.trades.filter(t => {
         const g=accepted.get(t.transaction_id);
+        if(slots.length){
+          const codes=new Set(g?.sides.flatMap(s=>s.assets.map(exactPickSlot)).filter(Boolean));
+          if(!slots.every(code=>codes.has(code)))return false;
+        }
         const teamLabels=t.sides.map(s=>teamName(archive.teamNames,t.league_season,s.roster_id)).join(' ');
         const withDraftedPlayers = t.searchable+' '+normalized(teamLabels)+' '+
           normalized(g?.sides.flatMap(s=>s.assets.map(a=>a.name||'')).join(' '));
@@ -535,6 +578,9 @@
         const rank=t=>{const g=accepted.get(t.transaction_id);
           return (team?g?.team_status:g?.status)==='graded'?(team?g.team_margin:g.margin):-1;};
         matching.sort((a,b)=>rank(b)-rank(a)||b.when-a.when);
+      }
+      if(order.value==='best-team'||order.value==='worst-team'){
+        matching.sort((a,b)=>compareTeamTrades(a,b,accepted,selectedTeam,order.value==='worst-team'));
       }
       const newestSeason = archive.seasons.get([...archive.seasons.keys()].sort().at(-1));
       const visible = matching.slice(0,shown);
@@ -598,6 +644,6 @@
       if (more.hidden) status.focus();
     });
   }
-  if(typeof module!=='undefined'&&module.exports)module.exports={parseArchive,matchGrade,leaderboardRows,sideGrade};
+  if(typeof module!=='undefined'&&module.exports)module.exports={parseArchive,matchGrade,leaderboardRows,sideGrade,exactPickSlot,searchParts,teamDelta,compareTeamTrades};
   if(typeof window!=='undefined')window.LOGTradeComps={mount};
 })();

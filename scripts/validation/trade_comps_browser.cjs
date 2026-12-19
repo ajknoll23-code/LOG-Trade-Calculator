@@ -133,6 +133,26 @@ async function check(browser, width) {
     await comps.getByText('More filters',{exact:true}).click();
     await teamPicker.selectOption('');
     assert.equal(await comps.locator('.log-active-team').isVisible(),false);
+    const compSearch=comps.getByLabel('Search');
+    await compSearch.fill('Gibbs 2024 2.12');
+    assert.deepEqual(await comps.locator('article').evaluateAll(cards=>cards.map(c=>c.dataset.tradeId)),['1112871152503861248']);
+    assert.match(await firstCard.locator('.log-score-asset-meta').allTextContents().then(x=>x.join(' ')),/2024 2\.12/);
+    await compSearch.fill('2024 2.12');
+    assert.equal(await comps.locator('article').count(),1);
+    await compSearch.fill('2024 2.13');
+    assert.equal(await comps.locator('article').count(),0);
+    await compSearch.fill('');
+    const sortPicker=comps.getByLabel('Sort');
+    await teamPicker.selectOption('4');
+    await sortPicker.selectOption('best-team');
+    assert.equal(await firstCard.getAttribute('data-trade-id'),'1113190054618415104');
+    assert.match(await firstCard.innerText(),/Landry.s Hat leads in team points by 612\.90/);
+    await sortPicker.selectOption('worst-team');
+    const firstWorst=await firstCard.getAttribute('data-trade-id');
+    assert.notEqual(firstWorst,'1113190054618415104');
+    assert.match(await firstCard.locator('.log-trade-comp-side').filter({hasText:/Landry.s Hat/}).innerText(),/Grade: Loss/);
+    await teamPicker.selectOption('');
+    assert.equal(await sortPicker.inputValue(),'old');
     if(process.env.COMPS_SCREENSHOT && width===390){
       await page.evaluate(()=>window.scrollTo(0,0));
       await page.screenshot({path:process.env.COMPS_SCREENSHOT});
