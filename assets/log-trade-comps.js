@@ -151,8 +151,78 @@
          Math.abs(g.team_points-assets.reduce((n,a)=>n+(a.team_points||0),0))>=.011) return null;
       normalizedSides.push({...g,assets});
     }
+    function matchesOutcome(field, leaders, margin){
+      const totals=normalizedSides.map(s=>[s.roster_id,Math.round(s[field]*100)]).sort((a,b)=>b[1]-a[1]);
+      const top=totals.filter(a=>a[1]===totals[0][1]).map(a=>a[0]);
+      return leaders.length===top.length && new Set(leaders).size===top.length &&
+        top.every(id=>leaders.includes(id)) && Math.round(margin*100)===totals[0][1]-totals[1][1];
+    }
+    if (!matchesOutcome('points',row.leaders,row.margin) ||
+        !matchesOutcome('team_points',row.team_leaders,row.team_margin)) return null;
     return {...row,sides:normalizedSides};
   }
+  function sideGrade(grade, roster) {
+    if (!grade) return 'Pending';
+    if (grade.team_status==='open_picks') return 'Open';
+    if (grade.team_status!=='graded') return 'Partial';
+    if (!grade.team_leaders.includes(roster)) return 'Loss';
+    return grade.team_leaders.length===1 ? 'Win' : 'Tie';
+  }
+  function leaderboardRows(archive, gradeData, year='all') {
+    const latest=[...archive.seasons.keys()].sort().at(-1);
+    const labelYear=year==='all'?latest:year;
+    const rows=new Map();
+    function row(id) {
+      if (!rows.has(id)) rows.set(id,{id,
+        name:archive.teamNames.get(labelYear+':'+id)||archive.teamNames.get(latest+':'+id)||rosterLabel(id),
+        wins:0,losses:0,ties:0,graded:0,pending:0,trades:0,pointsFor:0,pointsAgainst:0,net:0,totalNet:0});
+      return rows.get(id);
+    }
+    // Franchise identity is the stable roster ID across linked LOG seasons.
+    for(const key of archive.teamNames.keys()){
+      const [y,id]=key.split(':');
+      if((y===labelYear||y===latest)&&hasInt(Number(id),100)) row(Number(id));
+    }
+    const accepted=new Map();
+    let graded=0,pending=0;
+    const cents=n=>Math.round(n*100);
+    for (const t of archive.trades) {
+      if (year!=='all' && t.league_season!==year) continue;
+      const g=matchGrade(t,gradeData);
+      if(g)accepted.set(t.transaction_id,g);
+      const settled=g?.team_status==='graded';
+      if(settled)graded++; else pending++;
+      const teamSum=settled?g.sides.reduce((n,s)=>n+cents(s.team_points),0):0;
+      const rawSum=settled?g.sides.reduce((n,s)=>n+cents(s.points),0):0;
+      for(const [i,side] of t.sides.entries()){
+        const r=row(side.roster_id);
+        r.trades++;
+        if(!settled){r.pending++;continue;}
+        r.graded++;
+        const outcome=sideGrade(g,r.id);
+        if(outcome==='Win')r.wins++;
+        else if(outcome==='Loss')r.losses++;
+        else r.ties++;
+        const p=cents(g.sides[i].team_points), q=cents(g.sides[i].points);
+        // Future multi-team deals use the mean of the other sides for net pts.
+        const opponents=t.sides.length-1, against=(teamSum-p)/opponents;
+        r.pointsFor+=p; r.pointsAgainst+=against; r.net+=p-against;
+        r.totalNet+=q-(rawSum-q)/opponents;
+      }
+    }
+    const standings=[...rows.values()].sort((a,b)=>Number(b.graded>0)-Number(a.graded>0)||
+      Math.round(b.net)-Math.round(a.net)||b.wins-a.wins||a.name.localeCompare(b.name)||a.id-b.id);
+    let rank=0,previous=null;
+    standings.forEach((r,i)=>{
+      if(!r.graded){r.rank=null;return;}
+      const thisNet=Math.round(r.net);
+      if(previous!==thisNet)rank=i+1;
+      previous=thisNet;
+      r.rank=rank;
+    });
+    return {standings,graded,pending,accepted};
+  }
+
   function teamName(teamNames, year, id) {
     return teamNames.get(year+':'+id) || rosterLabel(id);
   }
@@ -242,7 +312,10 @@
       const group=text('section',null,'log-trade-comp-side');
       const name=text('h4',fullName(side.roster_id));
       name.title=rosterLabel(side.roster_id)+' · '+trade.league_season;
-      group.append(name);
+      const outcome=sideGrade(grade,side.roster_id);
+      const badge=text('p','Grade: '+outcome,'log-trade-side-grade');
+      badge.dataset.outcome=outcome.toLowerCase();
+      group.append(name,badge);
       const g=grade?.sides[i];
       const box=text('dl',null,'log-trade-grade-compare');
       box.append(scoreCardScore('Team pts',g?.team_points,settledLead && grade.team_leaders[0]===side.roster_id),
@@ -274,9 +347,9 @@
       sides.append(group);
     }
     article.append(sides);
-    const extra=text('details',null,'log-score-more');
+    const extra=text('footer',null,'log-score-more');
     const format=seasons.get(trade.league_season);
-    extra.append(text('summary','Trade details'),text('p',
+    extra.append(text('p','Trade details','log-trade-details-heading'),text('p',
       formatLabel(format)+(sameFormat(format,newestSeason)?'':' · Different format from latest')));
     if (grade?.team_status==='graded' && grade.team_leaders.length===1)
       extra.append(text('p',fullName(grade.team_leaders[0])+' leads in team points by '+fmtPoints(grade.team_margin)+'.'));
@@ -315,7 +388,7 @@
     [['all','All trades'],['picks','With draft picks'],['players','Players only'],['faab','With FAAB']]
       .forEach(([value,label]) => option(shape, value, label));
     const order = text('select');
-    [['new','Newest first'],['old','Oldest first'],['team','Team point gap'],['margin','Total point gap']]
+    [['old','Oldest first'],['new','Newest first'],['team','Team point gap'],['margin','Total point gap']]
       .forEach(([value,label])=>option(order,value,label));
     const filterOptions=text('details',null,'log-score-options');
     const filterFields=text('div',null,'log-score-filter-fields');
@@ -333,29 +406,113 @@
     const listInfo=text('div',null,'log-score-list-info');
     listInfo.append(status,gradeStatus);
     help.append(freshness);
-    body.append(filters,listInfo,help,retryGrades,retry,list,more);
+    const board=text('section',null,'log-trade-leaderboard');
+    const boardTitle=text('h3','Team leaderboard'); boardTitle.id='logTradeLeaderboardTitle';
+    board.setAttribute('aria-labelledby',boardTitle.id);
+    const boardTop=text('div',null,'log-leaderboard-top');
+    const jump=text('button','Jump to trades'); jump.type='button';
+    boardTop.append(boardTitle,jump);
+    const boardStatus=text('p','Leaderboard loads with trade history.','log-leaderboard-status');
+    const table=text('table',null,'log-leaderboard-table'); table.hidden=true;
+    table.setAttribute('aria-label','Teams ranked by net team points');
+    const thead=text('thead'), heading=text('tr');
+    for(const label of ['Team','W–L–T','Net pts','Open']){
+      const th=text('th',label); th.scope='col';
+      if(label==='Net pts')th.setAttribute('aria-label','Net team points');
+      heading.append(th);
+    }
+    thead.append(heading);
+    const tbody=text('tbody');
+    table.append(thead,tbody);
+    board.append(boardTop,boardStatus,table);
+    const historyTitle=text('h3','Trade history','log-trade-history-title');
+    historyTitle.id='logTradeHistoryTitle'; historyTitle.tabIndex=-1;
+    const teamFilter=text('div',null,'log-active-team'); teamFilter.hidden=true;
+    const teamFilterSummary=text('p');
+    const clearTeam=text('button','Clear team'); clearTeam.type='button';
+    teamFilter.append(teamFilterSummary,clearTeam);
+    body.append(board,historyTitle,teamFilter,filters,listInfo,help,retryGrades,retry,list,more);
     pane.append(details);
     let archive = null;
     let loading = false, gradeLoading=false, gradeData=null;
-    let shown = PAGE_SIZE;
+    let shown=PAGE_SIZE, selectedTeam=null, lastBoard=null;
+    const showHistory=()=>{
+      const sticky=document.querySelector('.log-app-shell.td-reorg-shell');
+      historyTitle.style.scrollMarginTop=((sticky?.getBoundingClientRect().height||0)+12)+'px';
+      historyTitle.focus({preventScroll:true});
+      historyTitle.scrollIntoView({block:'start',behavior:'instant'});
+    };
+    jump.addEventListener('click',showHistory);
+    clearTeam.addEventListener('click',()=>{
+      selectedTeam=null;
+      shown=PAGE_SIZE;
+      render();
+      search.focus();
+    });
+    const signed=c=>c===0?'0.00':(c>0?'+':'')+fmtPoints(c/100);
+    function renderLeaderboard(){
+      if(!archive)return;
+      lastBoard=leaderboardRows(archive,gradeData,year.value);
+      tbody.replaceChildren();
+      const seasonText=year.value==='all'?'All seasons':year.value;
+      boardStatus.textContent=gradeData
+        ? `${seasonText} · ${lastBoard.graded} graded · ${lastBoard.pending} open or pending. Ranked by net team points from graded deals. Tap a team to see its trades.`
+        : 'Waiting for points. No team ranks are shown until grades load.';
+      for(const r of lastBoard.standings){
+        const tr=text('tr'); tr.dataset.teamId=String(r.id);
+        const th=text('th'); th.scope='row';
+        const button=text('button',null,'log-leader-team');
+        button.type='button';
+        button.setAttribute('aria-label','Show '+r.name+' trades');
+        button.append(text('span',r.rank==null?'—':String(r.rank),'log-leader-rank'),text('span',r.name));
+        button.addEventListener('click',()=>{
+          selectedTeam=r.id;
+          search.value='';
+          shape.value='all';
+          shown=PAGE_SIZE;
+          render();
+          showHistory();
+        });
+        th.append(button);
+        const record=gradeData?[r.wins,r.losses,r.ties].join('–'):'—';
+        const net=text('td',gradeData&&r.graded?signed(Math.round(r.net)):'—','log-leader-net');
+        if(gradeData&&r.graded)net.dataset.sign=r.net>0?'positive':r.net<0?'negative':'neutral';
+        tr.append(th,text('td',record),net,text('td',gradeData?String(r.pending):'—'));
+        tbody.append(tr);
+      }
+      table.hidden=!lastBoard.standings.length;
+    }
+    function renderTeamFilter(){
+      teamFilter.hidden=selectedTeam===null;
+      if(selectedTeam===null)return;
+      const r=lastBoard?.standings.find(r=>r.id===selectedTeam);
+      teamFilterSummary.replaceChildren();
+      teamFilterSummary.append(text('strong',r?.name||rosterLabel(selectedTeam)));
+      if(gradeData&&r?.graded){
+        teamFilterSummary.append(text('small',
+          `Graded deals: ${fmtPoints(r.pointsFor/100)} team pts for · ${fmtPoints(r.pointsAgainst/100)} against · ${signed(Math.round(r.totalNet))} total pts net`));
+      }
+    }
 
     function render() {
       if (!archive) return;
       const terms = normalized(search.value).split(/\s+/).filter(Boolean);
-      const accepted = new Map();
+      if(!lastBoard)renderLeaderboard();
+      const accepted=lastBoard.accepted;
+      renderTeamFilter();
       const matching = archive.trades.filter(t => {
-        const g=matchGrade(t,gradeData);
-        if(g)accepted.set(t.transaction_id,g);
+        const g=accepted.get(t.transaction_id);
         const teamLabels=t.sides.map(s=>teamName(archive.teamNames,t.league_season,s.roster_id)).join(' ');
         const withDraftedPlayers = t.searchable+' '+normalized(teamLabels)+' '+
           normalized(g?.sides.flatMap(s=>s.assets.map(a=>a.name||'')).join(' '));
         return (year.value === 'all' || t.league_season === year.value) &&
+        (selectedTeam===null || t.sides.some(s=>s.roster_id===selectedTeam)) &&
         (shape.value === 'all' || (shape.value === 'picks' && t.hasPicks) ||
           (shape.value === 'players' && t.hasPlayers && !t.hasPicks && !t.hasFAAB) ||
           (shape.value === 'faab' && t.hasFAAB)) &&
         terms.every(term => withDraftedPlayers.includes(term));
       });
-      if (order.value==='old') matching.sort((a,b)=>a.when-b.when || a.transaction_id.localeCompare(b.transaction_id));
+      if (order.value==='old') matching.sort((a,b)=>(a.when||Infinity)-(b.when||Infinity)||a.transaction_id.localeCompare(b.transaction_id));
       if (order.value==='margin'||order.value==='team'){
         const team=order.value==='team';
         const rank=t=>{const g=accepted.get(t.transaction_id);
@@ -404,6 +561,7 @@
           (incomplete?` · ${incomplete} partial`:'');
         gradeStatus.dataset.scored=String(matched.length);
         freshness.textContent += ` ${open} trades have open picks.`;
+        renderLeaderboard();
         render();
       }catch(_e){
         gradeData=null; retryGrades.hidden=false; gradeStatus.textContent='Points are unavailable. Trade receipts are still visible.';
@@ -412,6 +570,7 @@
     retryGrades.addEventListener('click',loadGrades);
     [search,year,shape,order].forEach(el => el.addEventListener(el === search ? 'input' : 'change', () => {
       shown = PAGE_SIZE;
+      if(el===year)renderLeaderboard();
       render();
     }));
     details.addEventListener('toggle', () => { if (details.open) load(); });
@@ -422,5 +581,6 @@
       if (more.hidden) status.focus();
     });
   }
-  window.LOGTradeComps = { mount };
+  if(typeof module!=='undefined'&&module.exports)module.exports={parseArchive,matchGrade,leaderboardRows,sideGrade};
+  if(typeof window!=='undefined')window.LOGTradeComps={mount};
 })();
