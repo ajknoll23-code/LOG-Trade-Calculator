@@ -153,7 +153,17 @@ def build_owner_map(league_id):
         }
     return owner_map
 
-def build_archive(seasons, trades, synced_at=None):
+def team_labels(owner_map):
+    """Season-specific public team labels; no owner IDs or contact metadata."""
+    return {
+        str(rid): row["team_name"].strip()
+        for rid, row in owner_map.items()
+        if isinstance(rid, int) and 1 <= rid <= 100 and
+        isinstance(row.get("team_name"), str) and 0 < len(row["team_name"].strip()) <= 120
+    }
+
+
+def build_archive(seasons, trades, synced_at=None, team_labels_by_season=None):
     legacy_fields = ("transaction_id", "league_season", "week", "created", "sides")
     comps = []
     for trade in trades:
@@ -184,6 +194,7 @@ def build_archive(seasons, trades, synced_at=None):
             for trade in trades if trade["has_draft_picks"]
         ],
         "trade_comps": comps,
+        "team_labels_by_season": team_labels_by_season or {},
         "note": ("Scoring settings and roster_positions differ across seasons — "
                  "see the 'seasons' array for each trade's league_season before "
                  "comparing pick values across years."),
@@ -202,10 +213,23 @@ def main():
 
     all_trades = []
     season_meta = []
+    try:
+        with open(os.path.join(DATA_DIR, "trade_history.json")) as f:
+            old_labels = json.load(f).get("team_labels_by_season", {})
+    except (OSError, ValueError, AttributeError):
+        old_labels = {}
+    labels_by_season = {}
     for league_id, info in seasons:
         season = info.get("season")
         print(f"Pulling trades for {season} ({league_id})...")
         owner_map = build_owner_map(league_id)
+        # Sleeper can remove a historical league profile after a manager leaves.
+        # Keep its already verified archived name if the current season record is blank.
+        prior = old_labels.get(season, {}) if isinstance(old_labels, dict) else {}
+        saved = {key: value.strip() for key, value in prior.items()
+                 if key.isdecimal() and 1 <= int(key) <= 100 and isinstance(value, str)
+                 and 0 < len(value.strip()) <= 120} if isinstance(prior, dict) else {}
+        labels_by_season[season] = {**saved, **team_labels(owner_map)}
         trades = pull_season_trades(league_id, season, players_pool, owner_map)
         print(f"  {len(trades)} completed trade(s) found")
         all_trades.extend(trades)
@@ -216,7 +240,7 @@ def main():
             "roster_positions": info.get("roster_positions"),
         })
 
-    output = build_archive(season_meta, all_trades)
+    output = build_archive(season_meta, all_trades, team_labels_by_season=labels_by_season)
 
     with open(os.path.join(DATA_DIR, "trade_history.json"), "w") as f:
         json.dump(output, f, indent=2)
