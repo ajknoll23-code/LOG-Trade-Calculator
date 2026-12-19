@@ -223,6 +223,52 @@
     return {standings,graded,pending,accepted};
   }
 
+  function dashboardStats(archive, snapshot, year='all', roster=null) {
+    const volume=new Map([...archive.seasons.keys()].sort().filter(y=>year==='all'||y===year)
+      .map(y=>[y,{year:y,count:0,graded:0}]));
+    const mix={players:0,picks:0,mixed:0,faab:0};
+    const partners=new Map(), flips=[];
+    const totals={deals:0,packages:0,graded:0,open:0,pending:0,decisive:0,
+      pickEntries:0,resolved:0,undrafted:0,moved:0};
+    for(const t of archive.trades){
+      if(!volume.has(t.league_season)||roster!==null&&!t.sides.some(s=>s.roster_id===roster))continue;
+      const v=volume.get(t.league_season);
+      v.count++;
+      totals.deals++;
+      mix[t.hasFAAB?'faab':t.hasPicks?(t.hasPlayers?'mixed':'picks'):'players']++;
+      if(t.sides.some(s=>s.received_players.length+s.received_picks.length>1))totals.packages++;
+      totals.pickEntries+=t.sides.reduce((n,s)=>n+s.received_picks.length,0);
+      const ids=t.sides.map(s=>s.roster_id).sort((a,b)=>a-b);
+      if(roster!==null){
+        for(const id of ids.filter(x=>x!==roster)){
+          const k=String(id);
+          const row=partners.get(k)||{ids:[id],count:0};
+          row.count++; partners.set(k,row);
+        }
+      }else if(ids.length===2){
+        const k=ids.join(':');
+        const row=partners.get(k)||{ids,count:0};
+        row.count++; partners.set(k,row);
+      }
+      const g=matchGrade(t,snapshot);
+      if(g?.team_status==='graded'){totals.graded++;v.graded++;}
+      else if(g?.team_status==='open_picks')totals.open++;
+      else totals.pending++;
+      if(!g)continue;
+      for(const a of g.sides.flatMap(s=>s.assets).filter(a=>a.type==='pick')){
+        if(exactPickSlot(a)){totals.resolved++;if(a.team_status==='pick_moved')totals.moved++;}
+        else if(a.status==='pending_pick')totals.undrafted++;
+      }
+      if(g.team_status==='graded'&&g.status==='graded'&&g.team_leaders.length===1&&g.leaders.length===1){
+        totals.decisive++;
+        if(g.team_leaders[0]!==g.leaders[0])flips.push({trade:t,grade:g});
+      }
+    }
+    return {...totals,mix,volume:[...volume.values()],
+      partners:[...partners.values()].sort((a,b)=>b.count-a.count||a.ids[0]-b.ids[0]||(a.ids[1]||0)-(b.ids[1]||0)),
+      flips:flips.sort((a,b)=>b.grade.team_margin-a.grade.team_margin||b.trade.when-a.trade.when||
+        a.trade.transaction_id.localeCompare(b.trade.transaction_id))};
+  }
   function teamName(teamNames, year, id) {
     return teamNames.get(year+':'+id) || rosterLabel(id);
   }
@@ -322,6 +368,7 @@
   }
   function tradePermalink(id) {
     const url=new URL(window.location.href);
+    url.searchParams.delete('comps');
     url.searchParams.set('trade',id);
     url.hash='trade-comps';
     return url.href;
@@ -410,6 +457,76 @@
     return article;
   }
 
+  function dashboardContent(archive, snapshot, year, roster) {
+    const d=dashboardStats(archive,snapshot,year,roster);
+    const newest=[...archive.seasons.keys()].sort().at(-1);
+    const label=id=>teamName(archive.teamNames,year==='all'?newest:year,id);
+    const content=text('div',null,'log-dashboard-content');
+    const stats=text('dl',null,'log-dashboard-metrics');
+    const metric=(heading,value,note)=>{
+      const tile=text('div',null,'log-dashboard-metric');
+      tile.append(text('dt',heading),text('dd',String(value)),text('dd',note,'log-dashboard-caption'));
+      stats.append(tile);
+    };
+    metric('Trades',d.deals,'Completed deals');
+    const caveats=[d.open?`${d.open} with open picks`:'',d.pending?`${d.pending} partial or pending`:''].filter(Boolean);
+    metric('Graded',snapshot?d.graded:'—',snapshot?(caveats.join(' · ')||'No grades pending'):'Points not loaded');
+    metric('Package deals',d.packages,'2+ players or picks on either side');
+    metric('Winner flips',snapshot?d.flips.length:'—',snapshot?`Of ${d.decisive} trades with an outright winner by both measures`:'Points not loaded');
+    content.append(stats);
+    const grid=text('div',null,'log-dashboard-grid');
+    const panel=(title,heading)=>{
+      const el=text('section',null,'log-dashboard-panel');
+      el.append(text('h4',title),text('p',heading,'log-dashboard-caption'));
+      grid.append(el);return el;
+    };
+    function bars(el,rows){
+      const ul=text('ul',null,'log-dashboard-bars');
+      const max=Math.max(1,...rows.map(r=>r.count));
+      for(const r of rows){
+        const li=text('li'), names=text('div',null,'log-dashboard-bar-label');
+        names.append(text('span',r.label),text('strong',String(r.count)));
+        const meter=text('div',null,'log-dashboard-track');meter.setAttribute('aria-hidden','true');
+        const fill=text('span');fill.style.width=(100*r.count/max)+'%';meter.append(fill);
+        li.append(names,meter);ul.append(li);
+      }
+      el.append(ul);
+    }
+    const activity=panel('Activity by season','Counts include offseason and draft-day deals.');
+    bars(activity,d.volume.map(v=>({label:v.year+(snapshot?` · ${v.graded} graded`:''),count:v.count})));
+    const mixPanel=panel('What was traded','Each deal counts once; any FAAB gets its own bucket.');
+    const types=[['Players only','players'],['Picks only','picks'],['Players + picks','mixed'],['Includes FAAB','faab']];
+    bars(mixPanel,types.map(([label,key])=>({label,count:d.mix[key]})));
+    const matchups=panel(roster===null?'Most active pairings':'Most frequent partners',
+      roster===null?'Top five two-team pairings by completed trades.':'Top five other franchises by completed trades together.');
+    if(d.partners.length)bars(matchups,d.partners.slice(0,5).map(r=>({label:r.ids.map(label).join(' + '),count:r.count})));
+    else matchups.append(text('p','No matching pairings.'));
+    const picks=panel('Draft pick trail','Counts each time a pick was traded, including repeat moves.');
+    if(snapshot){
+      const rows=[['Matched to a draftee',d.resolved],['Still undrafted',d.undrafted],
+        ['Not verified',d.pickEntries-d.resolved-d.undrafted]];
+      bars(picks,rows.map(([label,count])=>({label,count})));
+      picks.append(text('p',`${d.moved} resolved pick appearances were moved again before the draft.`,'log-dashboard-caption'));
+    }else picks.append(text('p',`${d.pickEntries} pick appearances. Draft outcomes require the grade feed.`));
+    const shifts=panel('When the winner changes','Team pts count LOG starts for the receiving team until the asset leaves. Total pts count all post-trade production. Ties and unresolved grades are excluded.');
+    shifts.classList.add('log-dashboard-wide');
+    if(d.flips.length){
+      const list=text('ul',null,'log-dashboard-flips');
+      for(const {trade:t,grade:g} of d.flips.slice(0,5)){
+        const hist=id=>teamName(archive.teamNames,t.league_season,id);
+        const li=text('li');
+        const link=text('a',t.sides.map(s=>hist(s.roster_id)).join(' vs '));
+        link.href=tradePermalink(t.transaction_id);
+        li.append(link,text('small',(t.when?dateFormat.format(t.when)+' · ':'')+
+          `Team pts: ${hist(g.team_leaders[0])} +${fmtPoints(g.team_margin)} · Total pts: ${hist(g.leaders[0])} +${fmtPoints(g.margin)}`));
+        list.append(li);
+      }
+      shifts.append(list);
+      if(d.flips.length>5)shifts.append(text('p','Showing the five largest Team pts gaps.','log-dashboard-caption'));
+    }else shifts.append(text('p',snapshot?'No outright winner changes in this view.':'Winner comparisons require the grade feed.'));
+    content.append(grid);
+    return content;
+  }
   function mount(pane) {
     if (!pane || pane.querySelector('#logTradeComps')) return;
     const details = text('details', null, 'log-trade-comps');
@@ -486,13 +603,66 @@
     const directLabel=text('p','Showing one linked trade');
     const clearDirect=text('button','Show all trades'); clearDirect.type='button';
     directTrade.append(directLabel,clearDirect);
-    body.append(board,historyTitle,directTrade,teamFilter,filters,listInfo,help,retryGrades,retry,list,more);
+    const navigation=text('div',null,'log-comps-views');
+    navigation.setAttribute('role','group'); navigation.setAttribute('aria-label','Trade Comps views');
+    const showReceipts=text('button','Trade History');
+    const showDashboard=text('button','Trade Dashboard');
+    const history=text('div'); history.id='logCompHistory';
+    const dashboard=text('section',null,'log-trade-dashboard'); dashboard.id='logCompDashboard';
+    const dashHeading=text('h3','Trade Dashboard'); dashHeading.id='logCompDashboardTitle';
+    dashboard.setAttribute('aria-labelledby',dashHeading.id);
+    for(const [button,section] of [[showReceipts,history],[showDashboard,dashboard]]){
+      button.type='button'; button.setAttribute('aria-controls',section.id); navigation.append(button);
+    }
+    const dashSeason=text('select'); option(dashSeason,'all','All seasons');
+    const dashTeam=text('select'); option(dashTeam,'','All franchises');
+    const dashControls=text('div',null,'log-dashboard-controls');
+    dashSeason.setAttribute('aria-label','Dashboard season');
+    dashTeam.setAttribute('aria-label','Dashboard franchise');
+    dashControls.append(labeled('Season',dashSeason),labeled('Franchise',dashTeam));
+    dashControls.hidden=true;
+    const dashStatus=text('p','Loading completed trades…','log-dashboard-caption'); dashStatus.setAttribute('role','status');
+    const dashRetry=text('button','Retry dashboard data'); dashRetry.type='button'; dashRetry.hidden=true;
+    const dashResults=text('div');
+    dashboard.append(dashHeading,dashControls,dashStatus,dashRetry,dashResults);
+    history.append(board,historyTitle,directTrade,teamFilter,filters,listInfo,help,retryGrades,retry,list,more);
+    body.append(navigation,history,dashboard);
     pane.append(details);
     let archive = null;
     let loading = false, gradeLoading=false, gradeData=null;
     let shown=PAGE_SIZE, selectedTeam=null, lastBoard=null;
     const linkParam=new URL(window.location.href).searchParams.get('trade');
     let linkedId=typeof linkParam==='string'&&/^\d{15,22}$/.test(linkParam)?linkParam:null;
+    let dashboardOpen=false;
+    function setCompsView(open,changeUrl){
+      dashboardOpen=open;
+      history.hidden=open; dashboard.hidden=!open;
+      showDashboard.setAttribute('aria-pressed',String(open));
+      showReceipts.setAttribute('aria-pressed',String(!open));
+      if(changeUrl){
+        const url=new URL(window.location.href);
+        if(open)url.searchParams.set('comps','dashboard'); else url.searchParams.delete('comps');
+        url.searchParams.delete('trade');
+        clearLinked();
+        window.history.replaceState(window.history.state,'',url);
+        if(!open)render();
+      }
+      if(open)renderDashboard();
+    }
+    function renderDashboard(){
+      if(!dashboardOpen)return;
+      dashRetry.hidden=archive?retryGrades.hidden:retry.hidden;
+      if(!archive){
+        dashControls.hidden=true;
+        dashStatus.textContent=retry.hidden?'Loading completed trades…':'Trade history is unavailable.';
+        return;
+      }
+      dashControls.hidden=false;
+      const newest=Object.keys(gradeData?.through||{}).filter(y=>gradeData.through[y]>0).sort().at(-1);
+      dashStatus.textContent=newest?`Points through ${newest} W${gradeData.through[newest]}. Results are to date, not trade-day values.`:
+        retryGrades.hidden?'Trade counts available. Loading point grades…':'Trade counts available. Point grades could not load.';
+      dashResults.replaceChildren(dashboardContent(archive,gradeData,dashSeason.value,dashTeam.value?Number(dashTeam.value):null));
+    }
     const clearLinked=()=>{
       if(!linkedId)return;
       linkedId=null;
@@ -512,6 +682,12 @@
       historyTitle.focus({preventScroll:true});
       historyTitle.scrollIntoView({block:'start',behavior:'instant'});
     };
+    setCompsView(!linkedId&&new URL(window.location.href).searchParams.get('comps')==='dashboard',false);
+    showReceipts.addEventListener('click',()=>{if(dashboardOpen)setCompsView(false,true);});
+    showDashboard.addEventListener('click',()=>{if(!dashboardOpen)setCompsView(true,true);});
+    dashSeason.addEventListener('change',renderDashboard);
+    dashTeam.addEventListener('change',renderDashboard);
+    dashRetry.addEventListener('click',()=>archive?loadGrades():load());
     jump.addEventListener('click',showHistory);
     clearTeam.addEventListener('click',()=>{
       selectedTeam=null;
@@ -636,18 +812,24 @@
       loading = true;
       retry.hidden = true;
       status.textContent = 'Loading completed trades…';
+      renderDashboard();
       try {
         archive = await readCurrent('trade_history.json',parseArchive);
-        [...archive.seasons.keys()].sort().reverse().forEach(s => option(year,s,s));
+        const years=[...archive.seasons.keys()].sort().reverse();
+        for(const y of years){option(year,y,y);option(dashSeason,y,y);}
+        const depots=leaderboardRows(archive,null).standings.sort((a,b)=>a.name.localeCompare(b.name));
+        for(const r of depots)option(dashTeam,String(r.id),r.name);
         freshness.textContent = archive.synced ? `Archive refreshed ${dateFormat.format(archive.synced)}.` : '';
         filters.hidden = false;
         render();
         if(linkedId)showHistory();
+        renderDashboard();
         loadGrades();
       } catch (_error) {
         archive = null;
         status.textContent = 'Trade history is unavailable. Your trade and values are unchanged.';
         retry.hidden = false;
+        renderDashboard();
       } finally {
         loading = false;
       }
@@ -655,6 +837,7 @@
     async function loadGrades(){
       if(gradeLoading || gradeData) return;
       gradeLoading=true; retryGrades.hidden=true; gradeStatus.textContent='Loading point grades…';
+      renderDashboard();
       try {
         gradeData=await readCurrent('trade_grades.json',parseGrades);
         const matched=archive.trades.map(t=>matchGrade(t,gradeData)).filter(Boolean);
@@ -670,7 +853,7 @@
         render();
       }catch(_e){
         gradeData=null; retryGrades.hidden=false; gradeStatus.textContent='Points are unavailable. Trade receipts are still visible.';
-      }finally{gradeLoading=false;}
+      }finally{gradeLoading=false;renderDashboard();}
     }
     retryGrades.addEventListener('click',loadGrades);
     [search,year,shape,outcomeFilter,order].forEach(el => el.addEventListener(el === search ? 'input' : 'change', () => {
@@ -687,6 +870,6 @@
       if (more.hidden) status.focus();
     });
   }
-  if(typeof module!=='undefined'&&module.exports)module.exports={parseArchive,matchGrade,leaderboardRows,sideGrade,exactPickSlot,searchParts,teamDelta,compareTeamTrades};
+  if(typeof module!=='undefined'&&module.exports)module.exports={parseArchive,matchGrade,leaderboardRows,sideGrade,exactPickSlot,searchParts,teamDelta,compareTeamTrades,dashboardStats};
   if(typeof window!=='undefined')window.LOGTradeComps={mount};
 })();

@@ -82,3 +82,33 @@ test('signed two-team rankings put missing or unresolved deals below every compl
     }
   }
 });
+
+const {dashboardStats}=require('../../assets/log-trade-comps');
+test('dashboard independently reconciles receipt types, franchise pairings and outcome flips',()=>{
+  const dash=dashboardStats(archive,gradeData);
+  assert.equal(dash.deals,archive.trades.length);
+  assert.equal(Object.values(dash.mix).reduce((a,b)=>a+b,0),dash.deals);
+  assert.equal(dash.volume.reduce((n,v)=>n+v.count,0),dash.deals);
+  assert.equal(dash.graded+dash.open+dash.pending,dash.deals);
+  const franchise=4;
+  for(const year of ['all',...archive.seasons.keys()]){
+    const d=dashboardStats(archive,gradeData,year,franchise);
+    const matches=archive.trades.filter(t=>(year==='all'||t.league_season===year)&&t.sides.some(s=>s.roster_id===franchise));
+    assert.equal(d.deals,matches.length);
+    for(const r of d.partners)assert.equal(r.count,matches.filter(t=>t.sides.some(s=>s.roster_id===r.ids[0])).length);
+    assert(d.flips.every(({trade:t,grade:g})=>matches.includes(t)&&g.team_status==='graded'&&g.status==='graded'&&g.team_leaders[0]!==g.leaders[0]));
+  }
+  const noGrades=dashboardStats(archive,null);
+  assert.equal(noGrades.deals,dash.deals);
+  assert.equal(noGrades.graded,0);assert.equal(noGrades.open,0);assert.equal(noGrades.decisive,0);
+  assert.equal(noGrades.pending,noGrades.deals);
+  assert.deepEqual(noGrades.mix,dash.mix);
+  if(archive.trades.length===95&&gradeData.through['2026']===14){
+    assert.deepEqual(dash.volume.map(v=>v.count),[26,42,27]);
+    assert.deepEqual([dash.graded,dash.open,dash.pending,dash.flips.length],[60,35,0,8]);
+    assert.deepEqual([dash.pickEntries,dash.resolved,dash.undrafted],[234,178,56]);
+    assert.deepEqual([dash.packages,dash.decisive,dash.moved],[67,51,47]);
+    assert.deepEqual(dash.mix,{players:11,picks:22,mixed:62,faab:0});
+    assert.equal(dash.flips[0].trade.transaction_id,'1113602766582145024');
+  }
+});
