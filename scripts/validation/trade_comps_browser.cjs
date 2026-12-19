@@ -7,6 +7,8 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../..');
 const archive = JSON.parse(fs.readFileSync(path.join(root,'data/trade_history.json'),'utf8'));
 const count = archive.trade_comps.length;
+const grades=JSON.parse(fs.readFileSync(path.join(root,'data/trade_grades.json'),'utf8'));
+const first=Object.values(grades.grades).find(g=>g.trade_id==='1111360850427785216');
 const playerOnly = row => row.sides.some(s => s.received_players.length) &&
   row.sides.every(s => !s.received_picks.length && !s.received_faab.length);
 const playerOnlyCount = archive.trade_comps.filter(playerOnly).length;
@@ -30,12 +32,15 @@ async function check(browser, width) {
   let requests = 0;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.host !== 'log-comps-test.invalid') return route.abort();
-    const file = url.pathname.slice(1);
+    const raw=url.host==='raw.githubusercontent.com'&&url.pathname.startsWith('/ajknoll23-code/LOG-Trade-Calculator/refs/heads/main/data/');
+    if (url.host !== 'log-comps-test.invalid' && !raw) return route.abort();
+    const file = raw ? 'data/'+url.pathname.split('/').at(-1) : url.pathname.slice(1);
+    const headers={'Access-Control-Allow-Origin':'*'};
+    if(file==='data/trade_grades.json')return route.fulfill({json:grades,headers});
     if (file === 'data/trade_history.json') {
       requests += 1;
-      if (width === 320 && requests === 1) return route.fulfill({status:503});
-      return route.fulfill({json:source});
+      if (width === 320 && requests <= 2) return route.fulfill({status:503});
+      return route.fulfill({json:source,headers});
     }
     const types = new Map([
       ['index.html','text/html'], ['assets/log-trade-comps.js','text/javascript'],
@@ -67,11 +72,22 @@ async function check(browser, width) {
     assert.equal(await comps.isVisible(), true);
     if (width === 320) {
       await comps.getByRole('button',{name:'Retry'}).click();
-      assert.equal(requests, 2);
+      assert.equal(requests, 3);
     }
-    const status = comps.getByRole('status');
+    const status = comps.getByRole('status').first();
     await page.waitForFunction(n => document.querySelector('#logTradeComps [role=status]')
       .textContent.includes('of '+n+' matching trades'),count);
+    await page.waitForFunction(()=>document.querySelector('.log-trade-grade-status')?.textContent.includes('trades scored to date'));
+    await comps.getByLabel('Sort').selectOption('old');
+    const firstCard = comps.locator('article').first();
+    assert.match(await firstCard.textContent(),/Dontayvion Wicks/);
+    assert.match(await firstCard.textContent(),/Carl Granderson/);
+    assert.match(await firstCard.textContent(),/later used by Roster #/);
+    assert.ok((await firstCard.textContent()).includes(first.margin.toFixed(2)));
+    await comps.getByLabel('Search').fill('Dontayvion Wicks');
+    assert.match(await comps.locator('article').first().textContent(), /Dontayvion Wicks/);
+    await comps.getByLabel('Search').fill('');
+    await comps.getByLabel('Sort').selectOption('new');
     assert.equal(await comps.locator('article').count(),12);
     await comps.getByRole('button',{name:'Show more'}).click();
     assert.equal(await comps.locator('article').count(),24);

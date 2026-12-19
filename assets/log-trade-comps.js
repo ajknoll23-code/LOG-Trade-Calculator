@@ -2,12 +2,26 @@
 (function () {
   'use strict';
   const PAGE_SIZE = 12;
+  const dataRoot = 'https://raw.githubusercontent.com/ajknoll23-code/LOG-Trade-Calculator/refs/heads/main/data/';
+  async function readCurrent(name, parse) {
+    for(const url of [dataRoot+name,'data/'+name]){
+      const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),8000);
+      try{
+        const r=await fetch(url,{cache:'no-cache',signal:controller.signal});
+        if(r.ok)return parse(await r.json());
+      }catch(_error){ /* try the static deployment copy */ }
+      finally{clearTimeout(timer);}
+    }
+    throw new Error('Data unavailable');
+  }
+  const fmtPoints = n => Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const rosterLabel = id => 'Roster #' + id;
   const dateFormat = new Intl.DateTimeFormat('en-US', {
     month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'
   });
   const normalized = value => String(value ?? '').normalize('NFKD')
     .replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const ordinal = n => n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : n + 'th';
+  const ordinal = n => n+((n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));
   const labelPick = p => `${p.season} ${ordinal(p.round)} · via roster #${p.original_roster_id}`;
   function text(tag, value, className) {
     const el = document.createElement(tag);
@@ -94,18 +108,80 @@
       sorted(a.scoring_settings) === sorted(b.scoring_settings);
   }
 
-  function card(trade, seasons, newestSeason) {
+  function parseGrades(raw) {
+    if (raw?.schema_version !== 1 || !isObject(raw.grades) || !isObject(raw.through) ||
+        !Object.entries(raw.through).every(([year,week])=>/^20\d{2}$/.test(year) && Number.isInteger(week)&&week>=0&&week<=18) ||
+        !timeMs(raw.generated_at)) throw new Error('Invalid grade snapshot');
+    return raw;
+  }
+  function sameAsset(grade,expected) {
+    if (!isObject(grade) || grade.type!==expected.type || !['scored','incomplete','pending_pick','unverified_pick','unverified_time','not_scored'].includes(grade.status) ||
+        (grade.points!==null && (!Number.isFinite(grade.points)||Math.abs(grade.points)>100000))) return false;
+    if (expected.type==='player') return grade.player_id===expected.player_id && typeof grade.name==='string';
+    if (expected.type==='pick') return String(grade.season)===String(expected.season) && grade.round===expected.round &&
+      grade.original_roster_id===expected.original_roster_id && (grade.name===undefined || (typeof grade.name==='string'&&hasInt(grade.overall,1000)&&hasInt(grade.drafted_by,100)));
+    return grade.amount===expected.amount;
+  }
+  function matchGrade(trade,snapshot) {
+    const row = snapshot?.grades?.[trade.league_season+':'+trade.transaction_id];
+    if (!row || row.trade_id!==trade.transaction_id || row.season!==trade.league_season ||
+        !['graded','open_picks','incomplete'].includes(row.status) || !Array.isArray(row.sides) ||
+        row.sides.length!==trade.sides.length || !Array.isArray(row.leaders) ||
+        !row.leaders.every(x=>trade.sides.some(s=>s.roster_id===x)) || !Number.isFinite(row.margin) || row.margin<0) return null;
+    const normalizedSides=[];
+    for(const side of trade.sides){
+      const found=row.sides.filter(g=>g?.roster_id===side.roster_id);
+      if(found.length!==1) return null;
+      const g=found[0];
+      if (!Array.isArray(g.assets) || !Number.isFinite(g.points)) return null;
+      const expected=[...side.received_players.map(p=>({...p,type:'player'})),...side.received_picks.map(p=>({...p,type:'pick'}))];
+      if(side.received_faab.length)expected.push({type:'faab',amount:side.received_faab.reduce((a,b)=>a+b,0)});
+      if(expected.length!==g.assets.length) return null;
+      const unused=g.assets.slice(), assets=[];
+      for(const p of expected){
+        const j=unused.findIndex(a=>sameAsset(a,p));
+        if(j<0) return null;
+        assets.push(unused.splice(j,1)[0]);
+      }
+      if(Math.abs(g.points-assets.reduce((n,a)=>n+(a.points||0),0))>=.011) return null;
+      normalizedSides.push({...g,assets});
+    }
+    return {...row,sides:normalizedSides};
+  }
+  function gradeCaption(grade) {
+    if (!grade) return 'Not graded in this snapshot yet';
+    if (grade.status==='open_picks') return 'Open · future picks still unspent';
+    if (grade.status==='incomplete') return 'Incomplete · some results unverified';
+    if (grade.leaders.length!==1) return 'Tied on points to date';
+    return rosterLabel(grade.leaders[0])+' leads by '+fmtPoints(grade.margin)+' LOG pts';
+  }
+  function assetLabel(a,side) {
+    const suffix=a.points===null ? '' : ' · '+fmtPoints(a.points)+' pts';
+    if (a.type==='faab') return '$'+a.amount+' FAAB · not scored';
+    if (a.type==='player') return a.name+suffix+(a.status==='scored'?'':' · partial or unverified');
+    const base=a.draft_type==='startup' ? `${a.season} startup R${a.round} · via roster #${a.original_roster_id}` : labelPick(a);
+    if (a.status==='pending_pick') return base+' · not drafted yet';
+    if (!a.name) return base+' · selection unverified';
+    return base+' (#'+a.overall+') → '+a.name+suffix+
+      (a.drafted_by!==side?' · later used by '+rosterLabel(a.drafted_by):'')+
+      (a.status==='scored'?'':' · partial or unverified');
+  }
+  function card(trade, seasons, newestSeason, grade) {
     const article = text('article', null, 'log-trade-comp-card');
     const when = trade.when ? dateFormat.format(trade.when) + (trade.validCompletion ? '' : ' (submitted)') : 'Date unavailable';
     article.append(text('h3', `${trade.league_season} · ${trade.shape} · ${when}`));
     const format = seasons.get(trade.league_season);
     const formatDiffers = !sameFormat(format, newestSeason);
     article.append(text('p', formatLabel(format) + (formatDiffers ? ' · Different format from latest' : '')));
+    article.append(text('p', gradeCaption(grade), 'log-trade-grade-verdict'));
     const sides = text('div', null, 'log-trade-comp-sides');
-    for (const side of trade.sides) {
+    for (const [i, side] of trade.sides.entries()) {
       const group = text('div', null, 'log-trade-comp-side');
-      group.append(text('h4', `Roster #${side.roster_id} received`));
-      const entries = [
+      const g=grade?.sides[i];
+      group.append(text('h4', rosterLabel(side.roster_id)+' received'));
+      if (g) group.append(text('p',fmtPoints(g.points)+(grade.status==='graded'?' LOG pts':' known LOG pts'),'log-trade-grade-points'));
+      const entries = g ? g.assets.map(a=>assetLabel(a.type==='player'
+        ? {...a,name:side.received_players.find(p=>p.player_id===a.player_id)?.name ?? a.name} : a,side.roster_id)) : [
         ...side.received_players.map(p => p.name),
         ...side.received_picks.map(labelPick),
         ...side.received_faab.map(n => `$${n} FAAB`),
@@ -127,7 +203,7 @@
     details.id = 'logTradeComps';
     const body = text('div', null, 'log-trade-comps-body');
     details.append(text('summary', 'LOG Trade Comps'), body);
-    const caption = text('p', 'Completed Sleeper trades. See what was exchanged, not what it was worth. Dates shown in UTC.');
+    const caption = text('p', 'Grades compare total NFL regular-season points after each trade, using that season’s LOG scoring. This is player production, not points in a manager’s lineup. Picks follow the actual selection even if flipped again. Undrafted picks and future games are pending. FAAB isn’t scored. Dates are UTC.');
     const filters = text('div', null, 'log-trade-comp-filters');
     const search = text('input');
     search.type = 'search';
@@ -137,31 +213,46 @@
     const shape = text('select');
     [['all','All trades'],['picks','With draft picks'],['players','Players only'],['faab','With FAAB']]
       .forEach(([value,label]) => option(shape, value, label));
-    filters.append(labeled('Search', search), labeled('Season', year), labeled('Trade type', shape));
+    const order = text('select');
+    [['new','Newest first'],['old','Oldest first'],['margin','Largest graded point gap']]
+      .forEach(([value,label])=>option(order,value,label));
+    filters.append(labeled('Search', search), labeled('Season', year), labeled('Trade type', shape), labeled('Sort',order));
     filters.hidden = true;
     const status = text('p', ''); status.setAttribute('role', 'status'); status.tabIndex = -1;
     const freshness = text('p', '');
+    const gradeStatus = text('p','','log-trade-grade-status'); gradeStatus.setAttribute('role','status');
+    const retryGrades = text('button','Retry grades'); retryGrades.type='button'; retryGrades.hidden=true;
     const list = text('div', null, 'log-trade-comp-results');
     const retry = text('button', 'Retry'); retry.type = 'button'; retry.hidden = true;
     const more = text('button', 'Show more'); more.type = 'button'; more.hidden = true;
-    body.append(caption, filters, status, freshness, retry, list, more);
+    body.append(caption, filters, status, freshness, gradeStatus, retryGrades, retry, list, more);
     pane.append(details);
     let archive = null;
-    let loading = false;
+    let loading = false, gradeLoading=false, gradeData=null;
     let shown = PAGE_SIZE;
 
     function render() {
       if (!archive) return;
       const terms = normalized(search.value).split(/\s+/).filter(Boolean);
-      const matching = archive.trades.filter(t =>
-        (year.value === 'all' || t.league_season === year.value) &&
+      const accepted = new Map();
+      const matching = archive.trades.filter(t => {
+        const g=matchGrade(t,gradeData);
+        if(g)accepted.set(t.transaction_id,g);
+        const withDraftedPlayers = t.searchable+' '+normalized(g?.sides.flatMap(s=>s.assets.map(a=>a.name||'')).join(' '));
+        return (year.value === 'all' || t.league_season === year.value) &&
         (shape.value === 'all' || (shape.value === 'picks' && t.hasPicks) ||
           (shape.value === 'players' && t.hasPlayers && !t.hasPicks && !t.hasFAAB) ||
           (shape.value === 'faab' && t.hasFAAB)) &&
-        terms.every(term => t.searchable.includes(term)));
+        terms.every(term => withDraftedPlayers.includes(term));
+      });
+      if (order.value==='old') matching.sort((a,b)=>a.when-b.when || a.transaction_id.localeCompare(b.transaction_id));
+      if (order.value==='margin'){
+        const rank=t=>{const g=accepted.get(t.transaction_id);return g?.status==='graded'?g.margin:-1;};
+        matching.sort((a,b)=>rank(b)-rank(a)||b.when-a.when);
+      }
       const newestSeason = archive.seasons.get([...archive.seasons.keys()].sort().at(-1));
       const visible = matching.slice(0,shown);
-      list.replaceChildren(...visible.map(t => card(t, archive.seasons, newestSeason)));
+      list.replaceChildren(...visible.map(t => card(t, archive.seasons, newestSeason, accepted.get(t.transaction_id))));
       status.textContent = matching.length === 0 ? 'No completed trades match these filters.' :
         `Showing ${visible.length} of ${matching.length} matching trades · ${archive.trades.length} in archive`;
       more.hidden = visible.length >= matching.length;
@@ -172,28 +263,40 @@
       loading = true;
       retry.hidden = true;
       status.textContent = 'Loading completed trades…';
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000);
       try {
-        const response = await fetch('data/trade_history.json', {
-          cache: 'no-cache', signal: controller.signal
-        });
-        if (!response.ok) throw new Error('Archive unavailable');
-        archive = parseArchive(await response.json());
+        archive = await readCurrent('trade_history.json',parseArchive);
         [...archive.seasons.keys()].sort().reverse().forEach(s => option(year,s,s));
         freshness.textContent = archive.synced ? `Archive refreshed ${dateFormat.format(archive.synced)}.` : '';
         filters.hidden = false;
         render();
+        loadGrades();
       } catch (_error) {
         archive = null;
         status.textContent = 'Trade history is unavailable. Your trade and values are unchanged.';
         retry.hidden = false;
       } finally {
-        clearTimeout(timeout);
         loading = false;
       }
     }
-    [search,year,shape].forEach(el => el.addEventListener(el === search ? 'input' : 'change', () => {
+    async function loadGrades(){
+      if(gradeLoading || gradeData) return;
+      gradeLoading=true; retryGrades.hidden=true; gradeStatus.textContent='Loading point grades…';
+      try {
+        gradeData=await readCurrent('trade_grades.json',parseGrades);
+        const matched=archive.trades.map(t=>matchGrade(t,gradeData)).filter(Boolean);
+        const open=matched.filter(g=>g.status==='open_picks').length;
+        const incomplete=matched.filter(g=>g.status==='incomplete').length;
+        const latest=Object.keys(gradeData.through).filter(y=>gradeData.through[y]>0).sort().at(-1);
+        gradeStatus.textContent=`${matched.length} of ${archive.trades.length} trades scored to date · ${open} with open picks`+
+          (incomplete?` · ${incomplete} with incomplete evidence`:'')+
+          (gradeData.through[latest]?` · through ${latest} Week ${gradeData.through[latest]}`:'');
+        render();
+      }catch(_e){
+        gradeData=null; retryGrades.hidden=false; gradeStatus.textContent='Points are unavailable. Trade receipts are still visible.';
+      }finally{gradeLoading=false;}
+    }
+    retryGrades.addEventListener('click',loadGrades);
+    [search,year,shape,order].forEach(el => el.addEventListener(el === search ? 'input' : 'change', () => {
       shown = PAGE_SIZE;
       render();
     }));
