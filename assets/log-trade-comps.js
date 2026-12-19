@@ -109,14 +109,15 @@
   }
 
   function parseGrades(raw) {
-    if (raw?.schema_version !== 1 || !isObject(raw.grades) || !isObject(raw.through) ||
+    if (raw?.schema_version !== 2 || !isObject(raw.grades) || !isObject(raw.through) ||
         !Object.entries(raw.through).every(([year,week])=>/^20\d{2}$/.test(year) && Number.isInteger(week)&&week>=0&&week<=18) ||
         !timeMs(raw.generated_at)) throw new Error('Invalid grade snapshot');
     return raw;
   }
   function sameAsset(grade,expected) {
     if (!isObject(grade) || grade.type!==expected.type || !['scored','incomplete','pending_pick','unverified_pick','unverified_time','not_scored'].includes(grade.status) ||
-        (grade.points!==null && (!Number.isFinite(grade.points)||Math.abs(grade.points)>100000))) return false;
+        !['scored','pick_moved','incomplete','pending_pick','unverified_pick','unknown','not_scored'].includes(grade.team_status) ||
+        [grade.points,grade.team_points].some(n=>n!==null&&(!Number.isFinite(n)||Math.abs(n)>100000))) return false;
     if (expected.type==='player') return grade.player_id===expected.player_id && typeof grade.name==='string';
     if (expected.type==='pick') return String(grade.season)===String(expected.season) && grade.round===expected.round &&
       grade.original_roster_id===expected.original_roster_id && (grade.name===undefined || (typeof grade.name==='string'&&hasInt(grade.overall,1000)&&hasInt(grade.drafted_by,100)));
@@ -127,13 +128,16 @@
     if (!row || row.trade_id!==trade.transaction_id || row.season!==trade.league_season ||
         !['graded','open_picks','incomplete'].includes(row.status) || !Array.isArray(row.sides) ||
         row.sides.length!==trade.sides.length || !Array.isArray(row.leaders) ||
-        !row.leaders.every(x=>trade.sides.some(s=>s.roster_id===x)) || !Number.isFinite(row.margin) || row.margin<0) return null;
+        !row.leaders.every(x=>trade.sides.some(s=>s.roster_id===x)) || !Number.isFinite(row.margin) || row.margin<0 ||
+        !['graded','open_picks','incomplete'].includes(row.team_status) || !Array.isArray(row.team_leaders) ||
+        !row.team_leaders.every(x=>trade.sides.some(s=>s.roster_id===x)) ||
+        !Number.isFinite(row.team_margin) || row.team_margin<0) return null;
     const normalizedSides=[];
     for(const side of trade.sides){
       const found=row.sides.filter(g=>g?.roster_id===side.roster_id);
       if(found.length!==1) return null;
       const g=found[0];
-      if (!Array.isArray(g.assets) || !Number.isFinite(g.points)) return null;
+      if (!Array.isArray(g.assets) || !Number.isFinite(g.points) || !Number.isFinite(g.team_points)) return null;
       const expected=[...side.received_players.map(p=>({...p,type:'player'})),...side.received_picks.map(p=>({...p,type:'pick'}))];
       if(side.received_faab.length)expected.push({type:'faab',amount:side.received_faab.reduce((a,b)=>a+b,0)});
       if(expected.length!==g.assets.length) return null;
@@ -143,28 +147,37 @@
         if(j<0) return null;
         assets.push(unused.splice(j,1)[0]);
       }
-      if(Math.abs(g.points-assets.reduce((n,a)=>n+(a.points||0),0))>=.011) return null;
+      if(Math.abs(g.points-assets.reduce((n,a)=>n+(a.points||0),0))>=.011 ||
+         Math.abs(g.team_points-assets.reduce((n,a)=>n+(a.team_points||0),0))>=.011) return null;
       normalizedSides.push({...g,assets});
     }
     return {...row,sides:normalizedSides};
   }
-  function gradeCaption(grade) {
+  function gradeCaption(grade, team) {
     if (!grade) return 'Not graded in this snapshot yet';
-    if (grade.status==='open_picks') return 'Open · future picks still unspent';
-    if (grade.status==='incomplete') return 'Incomplete · some results unverified';
-    if (grade.leaders.length!==1) return 'Tied on points to date';
-    return rosterLabel(grade.leaders[0])+' leads by '+fmtPoints(grade.margin)+' LOG pts';
+    const status=team?grade.team_status:grade.status;
+    const prefix=team?'Receiving teams':'All production';
+    if (status==='open_picks') return prefix+': open · future picks still unspent';
+    if (status==='incomplete') return prefix+': incomplete · some results unverified';
+    const leaders=team?grade.team_leaders:grade.leaders;
+    const margin=team?grade.team_margin:grade.margin;
+    if (leaders.length!==1) return prefix+': tied on points to date';
+    return prefix+': '+rosterLabel(leaders[0])+' leads by '+fmtPoints(margin)+' LOG pts';
   }
   function assetLabel(a,side) {
-    const suffix=a.points===null ? '' : ' · '+fmtPoints(a.points)+' pts';
     if (a.type==='faab') return '$'+a.amount+' FAAB · not scored';
-    if (a.type==='player') return a.name+suffix+(a.status==='scored'?'':' · partial or unverified');
+    const team=a.team_points===null ? 'pending' : fmtPoints(a.team_points);
+    const total=a.points===null ? 'pending' : fmtPoints(a.points);
+    const suffix=' · '+team+' team / '+total+' total';
+    const note=a.team_status==='pick_moved'?' · pick moved before it was used':
+      (a.team_credit_ended_at?' · team credit stopped '+dateFormat.format(a.team_credit_ended_at):'');
+    if (a.type==='player') return a.name+suffix+note+(a.status==='scored'&&a.team_status!=='incomplete'?'':' · partial or unverified');
     const base=a.draft_type==='startup' ? `${a.season} startup R${a.round} · via roster #${a.original_roster_id}` : labelPick(a);
-    if (a.status==='pending_pick') return base+' · not drafted yet';
+    if (a.status==='pending_pick') return base+' · not drafted yet'+note;
     if (!a.name) return base+' · selection unverified';
     return base+' (#'+a.overall+') → '+a.name+suffix+
-      (a.drafted_by!==side?' · later used by '+rosterLabel(a.drafted_by):'')+
-      (a.status==='scored'?'':' · partial or unverified');
+      (a.drafted_by!==side?' · later used by '+rosterLabel(a.drafted_by):'')+note+
+      (a.status==='scored'&&a.team_status!=='incomplete'?'':' · partial or unverified');
   }
   function card(trade, seasons, newestSeason, grade) {
     const article = text('article', null, 'log-trade-comp-card');
@@ -173,13 +186,19 @@
     const format = seasons.get(trade.league_season);
     const formatDiffers = !sameFormat(format, newestSeason);
     article.append(text('p', formatLabel(format) + (formatDiffers ? ' · Different format from latest' : '')));
-    article.append(text('p', gradeCaption(grade), 'log-trade-grade-verdict'));
+    article.append(text('p', gradeCaption(grade,true), 'log-trade-grade-verdict'));
+    if(grade) article.append(text('p', gradeCaption(grade,false), 'log-trade-grade-total'));
     const sides = text('div', null, 'log-trade-comp-sides');
     for (const [i, side] of trade.sides.entries()) {
       const group = text('div', null, 'log-trade-comp-side');
       const g=grade?.sides[i];
       group.append(text('h4', rosterLabel(side.roster_id)+' received'));
-      if (g) group.append(text('p',fmtPoints(g.points)+(grade.status==='graded'?' LOG pts':' known LOG pts'),'log-trade-grade-points'));
+      if (g) {
+        const box=text('dl',null,'log-trade-grade-compare');
+        box.append(text('dt','Team points'),text('dd',fmtPoints(g.team_points)),
+          text('dt','Total since trade'),text('dd',fmtPoints(g.points)));
+        group.append(box);
+      }
       const entries = g ? g.assets.map(a=>assetLabel(a.type==='player'
         ? {...a,name:side.received_players.find(p=>p.player_id===a.player_id)?.name ?? a.name} : a,side.roster_id)) : [
         ...side.received_players.map(p => p.name),
@@ -203,7 +222,7 @@
     details.id = 'logTradeComps';
     const body = text('div', null, 'log-trade-comps-body');
     details.append(text('summary', 'LOG Trade Comps'), body);
-    const caption = text('p', 'Grades compare total NFL regular-season points after each trade, using that season’s LOG scoring. This is player production, not points in a manager’s lineup. Picks follow the actual selection even if flipped again. Undrafted picks and future games are pending. FAAB isn’t scored. Dates are UTC.');
+    const caption = text('p', 'Team points count only official LOG starts for the receiving team until the player or pick left again. Bench points, bye weeks without a matchup, and later reacquisitions don’t count. Total points show all NFL regular-season production after the deal, using each season’s LOG scoring. Picks follow the actual draftee. Undrafted picks are pending. Dates are UTC.');
     const filters = text('div', null, 'log-trade-comp-filters');
     const search = text('input');
     search.type = 'search';
@@ -214,7 +233,7 @@
     [['all','All trades'],['picks','With draft picks'],['players','Players only'],['faab','With FAAB']]
       .forEach(([value,label]) => option(shape, value, label));
     const order = text('select');
-    [['new','Newest first'],['old','Oldest first'],['margin','Largest graded point gap']]
+    [['new','Newest first'],['old','Oldest first'],['team','Largest team-point gap'],['margin','Largest total-point gap']]
       .forEach(([value,label])=>option(order,value,label));
     filters.append(labeled('Search', search), labeled('Season', year), labeled('Trade type', shape), labeled('Sort',order));
     filters.hidden = true;
@@ -246,8 +265,10 @@
         terms.every(term => withDraftedPlayers.includes(term));
       });
       if (order.value==='old') matching.sort((a,b)=>a.when-b.when || a.transaction_id.localeCompare(b.transaction_id));
-      if (order.value==='margin'){
-        const rank=t=>{const g=accepted.get(t.transaction_id);return g?.status==='graded'?g.margin:-1;};
+      if (order.value==='margin'||order.value==='team'){
+        const team=order.value==='team';
+        const rank=t=>{const g=accepted.get(t.transaction_id);
+          return (team?g?.team_status:g?.status)==='graded'?(team?g.team_margin:g.margin):-1;};
         matching.sort((a,b)=>rank(b)-rank(a)||b.when-a.when);
       }
       const newestSeason = archive.seasons.get([...archive.seasons.keys()].sort().at(-1));

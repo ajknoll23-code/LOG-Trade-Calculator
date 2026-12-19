@@ -144,6 +144,78 @@ def point_rows(raw, matchups, weights):
                              if type(v) in (int,float) and math.isfinite(v)))
     return cents, set(raw)|set(official)
 
+def official_starters(matchups, seasonslots):
+    """Count player points that were in an official LOG matchup lineup, not bench/bye points."""
+    out={}; active_ids=set()
+    for m in matchups:
+        rid=m["roster_id"]
+        if rid in out or rid not in range(1,13):
+            raise ValueError("Duplicate or invalid weekly matchup roster")
+        out[rid]={}
+        if m.get("matchup_id") is None:
+            continue
+        starters=m.get("starters"); pts=m.get("starters_points")
+        if (not isinstance(starters,list) or not isinstance(pts,list) or
+            len(starters)!=len(pts) or len(starters)!=seasonslots):
+            raise ValueError("Missing official LOG starter points")
+        for pid,pts_wk in zip(starters,pts):
+            if pid in ("0",0,None):
+                if pts_wk not in (0,None):raise ValueError("An empty starter slot has points")
+                continue
+            if not isinstance(pid,str) or pid in active_ids or type(pts_wk) not in (int,float) or not math.isfinite(pts_wk):
+                raise ValueError("Invalid official LOG starter credit")
+            active_ids.add(pid)
+            out[rid][pid]=round(100*pts_wk)
+    if set(out)!=set(range(1,13)):
+        raise ValueError("Incomplete official LOG starter receipts")
+    return out
+
+def index_departures(rows, archived_trades):
+    """Exact recorded player/pick exits; rejected and in-flight moves never count."""
+    seen={}; player=defaultdict(list); pick=defaultdict(list)
+    for txs in rows:
+        if not isinstance(txs,list):raise ValueError("Incomplete trade custody receipts")
+        for t in txs:
+            if t.get("status")!="complete":continue
+            if not (t.get("drops") or t.get("draft_picks") or t.get("type")=="trade"):continue
+            tid=t.get("transaction_id"); ts=t.get("status_updated")
+            if not isinstance(tid,str) or not tid.isdecimal() or not isinstance(ts,int) or ts<=0:
+                raise ValueError("Missing completed transaction identity or time")
+            if tid in seen:
+                if seen[tid]!=t:raise ValueError("Conflicting completed transaction rows")
+                continue
+            seen[tid]=t
+            for pid,rid in (t.get("drops") or {}).items():
+                if rid not in range(1,13):raise ValueError("Invalid departing roster")
+                player[str(pid),rid].append((ts,int(tid)))
+            for move in t.get("draft_picks") or []:
+                key=(str(move["season"]),move["round"],move["roster_id"],move["previous_owner_id"])
+                if key[-1] not in range(1,13):raise ValueError("Unknown previous pick owner")
+                if key[-1]!=move["owner_id"]:pick[key].append((ts,int(tid)))
+    for t in archived_trades:
+        receipt=seen.get(t["transaction_id"])
+        if not receipt or receipt.get("type")!="trade" or receipt["status_updated"]!=t["completed"]:
+            raise ValueError("Trade history and live custody receipts disagree")
+    return {"player":{k:sorted(v) for k,v in player.items()},
+            "pick":{k:sorted(v) for k,v in pick.items()}}
+
+def next_exit(entries, ts, tid):
+    return next((event[0] for event in entries if event>(ts,int(tid))),None)
+
+def team_points_for(pid, rid, begin, end, weeks, starters, kickoffs):
+    cents=0; missing=0
+    for key,w in weeks.items():
+        if begin>=w["max"] or (end is not None and end<=w["min"]):continue
+        p=starters[key][rid].get(pid,0)
+        if not p:continue
+        if begin<w["min"] and (end is None or end>w["max"]):
+            cents+=p
+            continue
+        start=kickoffs.get(key,{}).get(pid)
+        if start is None:missing+=1
+        elif start>begin and (end is None or start<end):cents+=p
+    return cents,missing
+
 def partial_kickoffs(rows, week, season, number):
     if not isinstance(rows,list) or len(rows)<300:
         raise ValueError("Incomplete detailed NFL stat receipt")
@@ -180,48 +252,69 @@ def points_after(pid, cutoff, weeks, receipts, kickoffs):
                 cents+=p
     return cents,omitted
 
-def trade_grade(trade, picks, weeks, receipts, kickoffs, played_drafts):
+def trade_grade(trade, picks, weeks, receipts, kickoffs, played_drafts, starters, departures):
     when=trade.get("completed")
     submitted=trade.get("created")
     legitimate=isinstance(when,int) and isinstance(submitted,int) and when>=submitted>0
-    def score_asset(data, cutoff):
+    def score_asset(data, cutoff, rid, asset_pick=None):
         if not legitimate:
-            return {**data,"points":None,"status":"unverified_time"}
-        cents,miss=points_after(str(data["player_id"]),cutoff,weeks,receipts,kickoffs)
-        return {**data,"points":cents/100,"status":"incomplete" if miss else "scored","unplaced_games":miss}
+            return {**data,"points":None,"status":"unverified_time","team_points":None,"team_status":"unknown"}
+        pid=str(data["player_id"])
+        cents,miss=points_after(pid,cutoff,weeks,receipts,kickoffs)
+        credit={**data,"points":cents/100,"status":"incomplete" if miss else "scored","unplaced_games":miss}
+        tid=trade["transaction_id"]
+        if asset_pick:
+            pick_exit=next_exit(departures["pick"].get((*asset_pick,rid),()),when,tid)
+            if (pick_exit is not None and pick_exit<=cutoff) or data["drafted_by"]!=rid:
+                return {**credit,"team_points":0,"team_status":"pick_moved"}
+        end=next_exit(departures["player"].get((pid,rid),()),cutoff,tid)
+        team,uncertain=team_points_for(pid,rid,cutoff,end,weeks,starters,kickoffs)
+        return {**credit,"team_points":team/100,"team_status":"incomplete" if uncertain else "scored",
+                **({"team_credit_ended_at":end} if end is not None else {})}
     sides=[]
     for s in trade["sides"]:
         assets=[]
+        rid=s["roster_id"]
         for p in s["received_players"]:
-            assets.append(score_asset({"type":"player","player_id":p["player_id"],"name":p["name"]}, when))
+            assets.append(score_asset({"type":"player","player_id":p["player_id"],"name":p["name"]},when,rid))
         for p in s["received_picks"]:
             key=(str(p["season"]),p["round"],p["original_roster_id"])
             entry={"type":"pick","season":key[0],"round":key[1],"original_roster_id":key[2]}
             d=picks.get(key)
             if not d:
                 status="unverified_pick" if key[0] in played_drafts else "pending_pick"
-                assets.append({**entry,"points":None,"status":status})
+                moved=legitimate and next_exit(departures["pick"].get((*key,rid),()),when,trade["transaction_id"]) is not None
+                assets.append({**entry,"points":None,"status":status,
+                               "team_points":0 if moved else None,"team_status":"pick_moved" if moved else status})
             elif legitimate and when>d["draft_done"]:
-                assets.append({**entry,"points":None,"status":"unverified_pick"})
+                assets.append({**entry,"points":None,"status":"unverified_pick","team_points":None,"team_status":"unknown"})
             else:
                 assets.append(score_asset({**entry,**{k:v for k,v in d.items() if k!="draft_done"}},
-                                          max(when or 0,d["draft_done"])))
+                                          max(when or 0,d["draft_done"]),rid,key))
         if s["received_faab"]:
-            assets.append({"type":"faab","status":"not_scored","amount":sum(s["received_faab"]),"points":None})
+            assets.append({"type":"faab","status":"not_scored","amount":sum(s["received_faab"]),"points":None,
+                           "team_points":None,"team_status":"not_scored"})
         identities=[str(a["player_id"]) for a in assets if a.get("player_id")]
         if len(set(identities))!=len(identities):
             raise ValueError(f"Same player twice on a trade side: {trade['transaction_id']}")
-        sides.append({"roster_id":s["roster_id"],"points":round(sum(a["points"] or 0 for a in assets),2),
-                      "assets":assets})
+        sides.append({"roster_id":rid,"points":round(sum(a["points"] or 0 for a in assets),2),
+                      "team_points":round(sum(a["team_points"] or 0 for a in assets),2),"assets":assets})
     states={a["status"] for s in sides for a in s["assets"]}
+    team_states={a["team_status"] for s in sides for a in s["assets"]}
     status="incomplete" if states-{"scored","pending_pick","not_scored"} else (
         "open_picks" if "pending_pick" in states else "graded")
-    margin=None; leaders=[]
-    if legitimate and sides:
-        leading=max(s["points"] for s in sides); leaders=[s["roster_id"] for s in sides if s["points"]==leading]
-        margin=round(leading-sorted((s["points"] for s in sides),reverse=True)[1],2)
+    team_status="incomplete" if team_states-{"scored","pending_pick","pick_moved","not_scored"} else (
+        "open_picks" if status=="open_picks" else "graded")
+    def scores(field):
+        if not legitimate:return [],None
+        leading=max(s[field] for s in sides)
+        return [s["roster_id"] for s in sides if s[field]==leading], round(
+            leading-sorted((s[field] for s in sides),reverse=True)[1],2)
+    leaders,margin=scores("points")
+    team_leaders,team_margin=scores("team_points")
     return {"trade_id":trade["transaction_id"],"season":trade["league_season"],
-            "status":status,"margin":margin,"leaders":leaders,"sides":sides}
+             "status":status,"margin":margin,"leaders":leaders,"sides":sides,
+            "team_status":team_status,"team_margin":team_margin,"team_leaders":team_leaders}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -246,8 +339,18 @@ def main():
             fetch(f"{BASE}/draft/{did}/picks",c,"picks-"+y),
             fetch(f"{BASE}/draft/{did}/traded_picks",c,"draft-trades-"+y)))
         drafted.add(y)
+    def transaction_week(key):
+        y,n=key
+        return fetch(f"{BASE}/league/{seasons[y]['league_id']}/transactions/{n}",c,f"txn-{y}-{n}")
+    with ThreadPoolExecutor(8) as pool:
+        moves=index_departures(pool.map(transaction_week,[(y,n) for y in seasons for n in range(1,19)]),
+                               archive["trade_comps"])
     trade_ms=[t["completed"] for t in archive["trade_comps"] if isinstance(t.get("completed"),int)]
-    needs_partial={k for k,w in weeks.items() if any(w["min"]<=ts<w["max"] for ts in trade_ms)}
+    # Only exits for players occurring in a trade can change team points.
+    ids={str(a["player_id"]) for t in archive["trade_comps"] for s in t["sides"] for a in s["received_players"]}
+    ids.update(str(p["player_id"]) for p in pick_index.values())
+    boundaries=trade_ms+[ts for (pid,_),events in moves["player"].items() if pid in ids for ts,_ in events]
+    needs_partial={k for k,w in weeks.items() if any(w["min"]<=ts<=w["max"] for ts in boundaries)}
     def load_week(key):
         y,n=key; lid=seasons[y]["league_id"]
         raw=fetch(f"{BASE}/stats/nfl/regular/{y}/{n}",c,f"raw-{y}-{n}")
@@ -260,15 +363,17 @@ def main():
                 ko=partial_kickoffs(rows,weeks[key],y,n)
             except (RuntimeError,ValueError) as e:
                 print(f"Unavailable same-week kickoffs {y} W{n}: {e}",flush=True)
-        return key,rec,ko
-    receipts={};kickoffs={}
+        line=official_starters(mu,sum(p!="BN" for p in seasons[y]["roster_positions"]))
+        return key,rec,ko,line
+    receipts={};kickoffs={};starters={}
     with ThreadPoolExecutor(8) as pool:
-        for k,points,ko in pool.map(load_week, weeks):
+        for k,points,ko,line in pool.map(load_week, weeks):
             receipts[k]=points
+            starters[k]=line
             if ko:kickoffs[k]=ko
-    grades={f"{t['league_season']}:{t['transaction_id']}":trade_grade(t,pick_index,weeks,receipts,kickoffs,drafted)
+    grades={f"{t['league_season']}:{t['transaction_id']}":trade_grade(t,pick_index,weeks,receipts,kickoffs,drafted,starters,moves)
             for t in archive["trade_comps"]}
-    out={"schema_version":1,"generated_at":now,
+    out={"schema_version":2,"generated_at":now,
          "through":{y:max((n for yr,n in weeks if yr==y),default=0) for y in sorted(seasons)},
          "grades":grades}
     if len(grades)!=len(archive["trade_comps"]):
@@ -279,7 +384,9 @@ def main():
             if out["through"].get(y,0)<w:
                 raise ValueError(f"Completed games regressed for {y}")
         for key,row in prior.get("grades",{}).items():
-            if key not in grades or (row["status"]!="incomplete" and grades[key]["status"]=="incomplete"):
+            if key not in grades or (
+                row["status"]!="incomplete" and grades[key]["status"]=="incomplete") or (
+                row.get("team_status") in {"graded","open_picks"} and grades[key]["team_status"]=="incomplete"):
                 raise ValueError(f"Verified historical grade regressed: {key}")
         if all(prior.get(k)==out[k] for k in ("schema_version","through","grades")):
             print("Trade grades unchanged.")

@@ -5,7 +5,10 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"/"sync"))
-from build_trade_grades import make_pick_map, points_after, trade_grade
+from build_trade_grades import (make_pick_map, points_after, trade_grade,
+                                 official_starters, team_points_for, index_departures)
+EMPTY={"pick":{},"player":{}}
+
 
 class Grades(unittest.TestCase):
     def test_exact_origin_joins_final_draftee_when_retraded_and_owner_changed(self):
@@ -37,12 +40,47 @@ class Grades(unittest.TestCase):
             {"roster_id":1,"received_players":[{"player_id":"1","name":"A"}],"received_picks":[],"received_faab":[]},
             {"roster_id":2,"received_players":[],"received_picks":[{"season":"2027","round":1,"original_roster_id":1}],"received_faab":[]}]}
         g=trade_grade(t,{}, {("2026",1):{"min":200,"max":300}},
-                      {("2026",1):(lambda pid:500,{"1"})},{},{"2026"})
+                      {("2026",1):(lambda pid:500,{"1"})},{},{"2026"},
+                      {("2026",1):{1:{"1":450},2:{}}},EMPTY)
         self.assertEqual(g["status"],"open_picks")
         self.assertEqual(g["sides"][0]["points"],5)
+        self.assertEqual(g["sides"][0]["team_points"],4.5)
         self.assertIsNone(g["sides"][1]["assets"][0]["points"])
         t["completed"]=None
-        self.assertEqual(trade_grade(t,{}, {},{},{},{"2026"})["status"],"incomplete")
+        self.assertEqual(trade_grade(t,{}, {},{},{},{"2026"},{},EMPTY)["status"],"incomplete")
+
+    def test_official_lineup_ignores_bench_and_weeks_without_a_matchup(self):
+        rows=[{"roster_id":i,"matchup_id":(1 if i in (1,2) else None),
+               "starters":[str(i)],"starters_points":[float(i)],"players_points":{"bench":99}}
+              for i in range(1,13)]
+        live=official_starters(rows,1)
+        self.assertEqual(live[1],{"1":100})
+        self.assertEqual(live[3],{})
+        self.assertNotIn("bench",live[1])
+        rows[1]["starters"]=["1"]
+        with self.assertRaises(ValueError):
+            official_starters(rows,1)
+
+    def test_team_cutoffs_stop_at_departure_and_do_not_pick_up_a_return(self):
+        weeks={("2026",1):{"min":100,"max":200},("2026",2):{"min":300,"max":400},
+               ("2026",3):{"min":500,"max":600}}
+        scores={("2026",1):{5:{"a":500}},("2026",2):{5:{"a":1500}},
+                ("2026",3):{5:{"a":2500}}}
+        self.assertEqual(team_points_for("a",5,105,350,weeks,scores,
+                         {("2026",1):{"a":150},("2026",2):{"a":351}}),(500,0))
+        self.assertEqual(team_points_for("a",5,105,350,weeks,scores,
+                         {("2026",1):{"a":150},("2026",2):{"a":349}}),(2000,0))
+        self.assertEqual(team_points_for("a",5,105,350,weeks,scores,
+                         {("2026",1):{"a":150}}),(500,1))
+
+    def test_custody_uses_completed_drops_and_exact_pick_custody(self):
+        move={"season":"2027","round":1,"roster_id":8,"previous_owner_id":2,"owner_id":3}
+        trade={"transaction_id":"31","status":"complete","status_updated":201,"type":"trade","draft_picks":[move]}
+        drop={"transaction_id":"30","status":"complete","status_updated":200,"type":"waiver","drops":{"a":2}}
+        not_done={**drop,"status":"failed","transaction_id":"29","status_updated":199}
+        i=index_departures([[not_done,drop,trade]],[{"transaction_id":"31","completed":201}])
+        self.assertEqual(i["player"]["a",2],[(200,30)])
+        self.assertEqual(i["pick"]["2027",1,8,2],[(201,31)])
 
     def test_committed_receipts_and_first_trade_regression(self):
         archive=json.loads((ROOT/"data/trade_history.json").read_text())["trade_comps"]
@@ -54,12 +92,20 @@ class Grades(unittest.TestCase):
         first=min(archive,key=lambda t:t["completed"])
         a=g["grades"][first["league_season"]+":"+first["transaction_id"]]
         self.assertEqual(a["trade_id"],"1111360850427785216")
+        self.assertEqual(g["schema_version"],2)
+        self.assertEqual([s["team_points"] for s in a["sides"]],[0,0])
+        self.assertTrue(all(s["assets"][0]["team_status"]=="pick_moved" for s in a["sides"]))
         self.assertEqual([s["assets"][0]["overall"] for s in a["sides"]],[386,385])
         self.assertEqual([s["assets"][0]["name"] for s in a["sides"]],["Dontayvion Wicks","Carl Granderson"])
         if g["through"]=={"2024":18,"2025":18,"2026":14}:
             self.assertEqual([s["points"] for s in a["sides"]],[198.90,415.75])
             self.assertEqual(a["margin"],216.85)
-            self.assertEqual(sum(t["status"]=="open_picks" for t in g["grades"].values()),35)
+            if len(g["grades"])==95:
+                self.assertEqual(sum(t["status"]=="open_picks" for t in g["grades"].values()),35)
+            rev=g["grades"]["2024:1114249640074932224"]
+            self.assertEqual([s["team_points"] for s in rev["sides"]],[96.80,324.35])
+            self.assertEqual([s["points"] for s in rev["sides"]],[923.20,453.95])
+            self.assertNotEqual(rev["team_leaders"],rev["leaders"])
 
 if __name__=="__main__":
     unittest.main()

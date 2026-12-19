@@ -83,7 +83,13 @@ async function check(browser, width) {
     assert.match(await firstCard.textContent(),/Dontayvion Wicks/);
     assert.match(await firstCard.textContent(),/Carl Granderson/);
     assert.match(await firstCard.textContent(),/later used by Roster #/);
-    assert.ok((await firstCard.textContent()).includes(first.margin.toFixed(2)));
+    const firstBody=await firstCard.textContent();
+    assert.ok(firstBody.includes(new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(first.margin)));
+    assert.match(firstBody,/Receiving teams: tied on points to date/);
+    assert.match(firstBody,/All production: Roster #8 leads/);
+    assert.match(firstBody,/pick moved before it was used/);
+    assert.equal(await firstCard.locator('dt').filter({hasText:'Team points'}).count(),2);
+    assert.equal(await firstCard.locator('dt').filter({hasText:'Total since trade'}).count(),2);
     await comps.getByLabel('Search').fill('Dontayvion Wicks');
     assert.match(await comps.locator('article').first().textContent(), /Dontayvion Wicks/);
     await comps.getByLabel('Search').fill('');
