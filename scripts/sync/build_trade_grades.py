@@ -323,6 +323,35 @@ def trade_grade(trade, picks, weeks, receipts, kickoffs, played_drafts, starters
              "status":status,"margin":margin,"leaders":leaders,"sides":sides,
             "team_status":team_status,"team_margin":team_margin,"team_leaders":team_leaders}
 
+def validate_grade_refresh(prior, current):
+    for year,week in prior.get("through",{}).items():
+        if current["through"].get(year,0)<week:
+            raise ValueError(f"Completed games regressed for {year}")
+    grades=current["grades"]
+    for key,row in prior.get("grades",{}).items():
+        fresh=grades.get(key)
+        if not fresh:
+            raise ValueError(f"Verified historical grade disappeared: {key}")
+        for field in ("status","team_status"):
+            before,after=row.get(field),fresh.get(field)
+            if ((before=="graded" and after!="graded") or
+                (before=="open_picks" and after not in {"graded","open_picks"})):
+                raise ValueError(f"Verified historical {field} regressed: {key}")
+        # An empty or partial draft response can erase a resolved pick even
+        # on a trade still open for other picks. Point totals may change when
+        # new games or corrections arrive, but a verified draft identity
+        # should not disappear or silently point to a different player.
+        def resolved_picks(entry):
+            return {
+                (s["roster_id"],str(a["season"]),a["round"],a["original_roster_id"]):
+                (str(a["player_id"]),a["overall"],a["drafted_by"])
+                for s in entry["sides"] for a in s["assets"]
+                if a["type"]=="pick" and a.get("player_id")
+            }
+        old_picks,new_picks=resolved_picks(row),resolved_picks(fresh)
+        if any(new_picks.get(k)!=v for k,v in old_picks.items()):
+            raise ValueError(f"Verified historical draft identity changed: {key}")
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--cache-dir",type=Path,help="Optional immutable source receipts for local replay")
@@ -387,14 +416,7 @@ def main():
         raise ValueError("Duplicate transaction ID in archive")
     if args.output.exists():
         prior=json.loads(args.output.read_text())
-        for y,w in prior.get("through",{}).items():
-            if out["through"].get(y,0)<w:
-                raise ValueError(f"Completed games regressed for {y}")
-        for key,row in prior.get("grades",{}).items():
-            if key not in grades or (
-                row["status"]!="incomplete" and grades[key]["status"]=="incomplete") or (
-                row.get("team_status") in {"graded","open_picks"} and grades[key]["team_status"]=="incomplete"):
-                raise ValueError(f"Verified historical grade regressed: {key}")
+        validate_grade_refresh(prior,out)
         if all(prior.get(k)==out[k] for k in ("schema_version","through","grades")):
             print("Trade grades unchanged.")
             return

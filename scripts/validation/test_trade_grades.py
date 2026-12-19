@@ -1,3 +1,4 @@
+from copy import deepcopy
 import json
 from pathlib import Path
 import sys
@@ -6,7 +7,7 @@ import unittest
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"/"sync"))
 from build_trade_grades import (make_pick_map, points_after, trade_grade,
-                                 official_starters, team_points_for, index_departures)
+                                 official_starters, team_points_for, index_departures, validate_grade_refresh)
 EMPTY={"pick":{},"player":{}}
 
 
@@ -97,6 +98,30 @@ class Grades(unittest.TestCase):
         i=index_departures([[not_done,drop,trade]],[{"transaction_id":"31","completed":201}])
         self.assertEqual(i["player"]["a",2],[(200,30)])
         self.assertEqual(i["pick"]["2027",1,8,2],[(201,31)])
+
+    def test_grade_refresh_rejects_draft_source_regression_but_allows_new_points(self):
+        prior=json.loads((ROOT/"data/trade_grades.json").read_text())
+        fresh=deepcopy(prior)
+        key="2024:1112871152503861248"
+        old=fresh["grades"][key]
+        self.assertEqual(old["team_status"],"graded")
+        old["team_status"]="open_picks"
+        with self.assertRaisesRegex(ValueError,"team_status regressed"):
+            validate_grade_refresh(prior,fresh)
+        old["team_status"]="graded"
+        next(a for s in old["sides"] for a in s["assets"] if a.get("name")=="Jahmyr Gibbs")["overall"]=23
+        with self.assertRaisesRegex(ValueError,"draft identity changed"):
+            validate_grade_refresh(prior,fresh)
+        fresh=deepcopy(prior)
+        fresh["grades"][key]["sides"][0]["team_points"]+=12
+        validate_grade_refresh(prior,fresh)
+        open_key,open_row=next((k,g) for k,g in fresh["grades"].items()
+            if g["status"]=="open_picks" and any(a.get("player_id") and a["type"]=="pick"
+                for s in g["sides"] for a in s["assets"]))
+        source=next(a for s in open_row["sides"] for a in s["assets"] if a["type"]=="pick" and a.get("player_id"))
+        del source["player_id"]
+        with self.assertRaisesRegex(ValueError,"draft identity changed"):
+            validate_grade_refresh(prior,fresh)
 
     def test_committed_receipts_and_first_trade_regression(self):
         archive=json.loads((ROOT/"data/trade_history.json").read_text())["trade_comps"]
