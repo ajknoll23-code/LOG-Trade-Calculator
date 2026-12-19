@@ -78,7 +78,7 @@ async function check(browser, width) {
     await page.waitForFunction(n => document.querySelector('#logTradeComps [role=status]')
       .textContent.includes('of '+n+' matching trades'),count);
     await page.waitForFunction(n=>document.querySelector('.log-trade-grade-status')?.dataset.scored===String(n),count);
-    await comps.getByLabel('Sort').selectOption('old');
+    assert.equal(await comps.getByLabel('Sort').inputValue(),'old');
     const firstCard = comps.locator('article').first();
     assert.match(await firstCard.textContent(),/Dontayvion Wicks/);
     assert.match(await firstCard.textContent(),/Carl Granderson/);
@@ -88,13 +88,30 @@ async function check(browser, width) {
     assert.deepEqual(await firstCard.locator('h4').allTextContents(),['Just Run Power','Dynasty Quest']);
     assert.deepEqual(await firstCard.locator('dd').allTextContents(),['0.00','198.90','0.00','415.75']);
     assert.deepEqual(await firstCard.locator('.log-score-asset-name').allTextContents(),['Dontayvion Wicks','Carl Granderson']);
-    assert.doesNotMatch(firstBody,/moved again before the draft/);
-    if(process.env.COMPS_SCREENSHOT && width===390) await firstCard.screenshot({path:process.env.COMPS_SCREENSHOT});
-    await firstCard.getByText('Trade details',{exact:true}).click();
-    const expanded=await firstCard.innerText();
-    assert.match(expanded,/Dynasty Quest leads in total points by 216.85/);
-    assert.match(expanded,/moved again before the draft/);
+    assert.match(firstBody,/moved again before the draft/);
+    assert.match(firstBody,/Dynasty Quest leads in total points by 216.85/);
+    assert.equal(await firstCard.locator('details, summary').count(),0);
+    assert.deepEqual(await firstCard.locator('.log-trade-side-grade').allTextContents(),['Grade: Tie','Grade: Tie']);
     assert.doesNotMatch(await firstCard.locator('h4').allTextContents().then(x=>x.join(' ')),/Roster #/);
+    const board=comps.getByRole('table',{name:'Teams ranked by net team points'});
+    assert.equal(await board.locator('tbody tr').count(),12);
+    assert.match(await board.locator('tbody tr').first().innerText(),/Landry.s Hat/);
+    assert.match(await board.locator('tbody tr').first().innerText(),/1,591.24/);
+    await board.getByRole('button',{name:"Show Landry's Hat trades"}).click();
+    assert.match(await comps.locator('.log-active-team').innerText(),/Landry.s Hat/);
+    assert(await page.evaluate(()=>{
+      const header=document.querySelector('.log-app-shell.td-reorg-shell');
+      const heading=document.getElementById('logTradeHistoryTitle');
+      return heading.getBoundingClientRect().top >= header.getBoundingClientRect().bottom-1;
+    }));
+    assert.match(await firstCard.innerText(),/Landry.s Hat/);
+    await comps.getByRole('button',{name:'Clear team'}).click();
+    assert.equal(await comps.locator('.log-active-team').isVisible(),false);
+    assert.match(await firstCard.innerText(),/Jun 25, 2024/);
+    if(process.env.COMPS_SCREENSHOT && width===390){
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.screenshot({path:process.env.COMPS_SCREENSHOT});
+    }
     await comps.getByLabel('Search').fill('Dynasty Quest');
     assert.match(await firstCard.locator('h4').allTextContents().then(x=>x.join(' ')),/Dynasty Quest/);
     await comps.getByLabel('Search').fill('Dontayvion Wicks');
