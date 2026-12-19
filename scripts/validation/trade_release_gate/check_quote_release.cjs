@@ -1,0 +1,225 @@
+'use strict';
+
+// Read-only. Run the deployed JS against dated, committed roster receipts,
+// without fetching live data or executing any browser entry-point effects.
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+
+const POSITIONS = new Set(['QB','RB','WR','TE','DL','LB','DB','K']);
+const IDP = new Set(['DL','LB','DB']);
+const idValid = v => typeof v === 'string' && /^[1-9]\d{0,11}$/.test(v);
+const DAY = 86400000;
+const isoDay = v => {
+  assert.match(v, /^\d{4}-\d{2}-\d{2}$/);
+  const date = new Date(v + 'T00:00:00Z');
+  assert.equal(date.toISOString().slice(0,10), v);
+  return date;
+};
+const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+const trip = (old, now) => Math.abs(now - old) >= Math.max(250, .15 * old);
+
+function replay(root, day) {
+  const date = isoDay(day);
+  class FrozenDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [date.getTime()])); }
+    static now() { return date.getTime(); }
+  }
+  const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const runtime = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(x=>x[1]).find(x=>x.includes('const PLAYER_DB = {'));
+  assert.ok(runtime, 'Missing production calculator');
+  const end = runtime.indexOf("\ndocument.getElementById('resetBtn')");
+  assert.ok(end > 0, 'Missing entry point boundary');
+  const league = read(path.join(root,'data/league_rosters.json'));
+  const mine = read(path.join(root,'data/my_roster.json'));
+  assert.equal(league.rosters.length, 12, 'Incomplete league receipt');
+  const boards = {};
+  for (const [name, order] of [['static',''],['league','L'],['personal-first','ML'],['league-first','LM']]) {
+    const store = new Map();
+    const document = {getElementById:id=>{
+      if(!store.has(id)) store.set(id,{dataset:{},style:{},setAttribute(){},focus(){}});
+      return store.get(id);
+    }};
+    boards[name] = JSON.parse(vm.runInNewContext(runtime.slice(0,end) + `
+      render = () => {};
+      for(const mode of order) if(mode === 'L') mergeLeagueRosters(league); else mergeLiveRoster(mine);
+      JSON.stringify(Object.entries(PLAYER_DB).map(([key,p]) => {
+        const anchor = p.pos === 'QB' && Object.hasOwn(QA21_OWNER_APPROVED_QB_ROSTER_FV,key)
+          ? QA21_OWNER_APPROVED_QB_ROSTER_FV[key] : CAL26_FV_OWNER_ANCHORS[key] ?? null;
+        const raw = Object.hasOwn(PROD_MULT,key) ? PROD_MULT[key] : null;
+        const prod = productionMultiplier(key, p.role);
+        const id = p.fv_age_sleeper_id || tradeQuoteStaticProofId(key,p.pos) || null;
+        return {key,id,pos:p.pos,fv:playerValueByKey(key),age:p.age,role:p.role,raw,
+          positionWeight:POSITION_WEIGHT[p.pos],birthDate:p.birth_date ?? null,
+          ageMultiplier:effectiveAgeMultiplier(p.pos,p.age,p.role,key,prod,raw),
+          productionMultiplier:prod,anchor,runtimeOnly:p.runtimeSyncedOnly === true};
+      }));
+    `,{Date:FrozenDate,URLSearchParams,window:{location:{search:''}},document,league,mine,order,
+      localStorage:{getItem:()=>null},console:{warn(){},log(){}}},{timeout:10000}));
+    assert.ok(boards[name].length >= 300, 'Incomplete quote board: '+name);
+  }
+  return boards;
+}
+
+function rank(rows) {
+  const ordered = [...rows].sort((a,b)=>b.fv-a.fv);
+  const perc = new Map();
+  for (let i=0;i<ordered.length;) {
+    let j=i+1;
+    while(j<ordered.length && ordered[j].fv===ordered[i].fv) j++;
+    const pct = 100*(1-(i+(j-1))/2/(ordered.length-1));
+    for(let k=i;k<j;k++) perc.set(ordered[k].id,pct);
+    i=j;
+  }
+  return perc;
+}
+
+function marketAudit(rows, snapshots, day) {
+  const feeds = new Set(), support = new Map(), coverage = [];
+  for(const snap of snapshots){
+    assert.ok(typeof snap.source === 'string' && /^[a-z0-9-]{2,40}$/.test(snap.source) && !feeds.has(snap.source),
+      'Invalid or repeated source ID');
+    feeds.add(snap.source);
+    const age = (isoDay(day)-isoDay(snap.asOf))/DAY;
+    const f = snap.format;
+    assert.ok(f?.teams===12 && f.qbSlots===2 && f.ppr===.5 && f.tePremium===0 && f.dynasty===true &&
+      ['offense','idp'].includes(f.scope) && (f.scope!=='idp' || f.idpScoring==='LOG'), 'Incompatible market snapshot');
+    assert.ok(age>=0 && age<=14, 'Market snapshot must be at most 14 days old and not in the future');
+    const ids = new Set();
+    assert.ok(Array.isArray(snap.players) && snap.players.length>0, 'Empty market snapshot');
+    const eligible = snap.players.map(p=>{
+      assert.ok(idValid(p.id) && !ids.has(p.id) && Number.isFinite(p.value) && p.value>=0 &&
+        (f.scope==='idp' ? IDP.has(p.pos) : POSITIONS.has(p.pos) && !IDP.has(p.pos) && p.pos!=='K'),
+      'Bad or duplicate market player row');
+      ids.add(p.id);
+      return {id:p.id,pos:p.pos,fv:p.value};
+    });
+    const ownCounts = new Map();
+    for(const row of rows) ownCounts.set(row.id,(ownCounts.get(row.id)||0)+1);
+    const own = new Map(rows.filter(r=>idValid(r.id) && r.fv>0 && ownCounts.get(r.id)===1).map(r=>[r.id,r]));
+    const matched = eligible.filter(r=>own.get(r.id)?.pos===r.pos);
+    const cohorts = {};
+    for(const pos of new Set(matched.map(r=>r.pos))){
+      const group = matched.filter(r=>r.pos===pos);
+      cohorts[pos] = {matched:group.length, compared:group.length>=15 && new Set(group.map(r=>r.fv)).size>=5};
+      if(!cohorts[pos].compared) continue;
+      const ext = rank(group), calc = rank(group.map(r=>own.get(r.id)));
+      for(const r of group){
+        if(!support.has(r.id)) support.set(r.id,[]);
+        support.get(r.id).push({source:snap.source, gap:Math.round((calc.get(r.id)-ext.get(r.id))*100)/100});
+      }
+    }
+    coverage.push({source:snap.source,asOf:snap.asOf,matched:matched.length,cohorts});
+  }
+  const flags = [];
+  for(const r of rows){
+    const gaps = support.get(r.id) || [];
+    const sorted = gaps.map(x=>x.gap).sort((a,b)=>a-b);
+    if(!sorted.length) continue;
+    const median = (sorted[Math.floor((sorted.length-1)/2)] + sorted[Math.floor(sorted.length/2)])/2;
+    const agreeing = gaps.filter(x=>Math.sign(x.gap)===Math.sign(median) && Math.abs(x.gap)>=25);
+    if(Math.abs(median)>=25 && agreeing.length>=Math.min(2,gaps.length)){
+      flags.push({key:r.key,id:r.id,pos:r.pos,fv:r.fv,percentileGap:median,
+        sources:gaps,kind:agreeing.length>1?'multi-source-agreement':'one-source-only'});
+    }
+  }
+  return {coverage,flags:flags.sort((a,b)=>Math.abs(b.percentileGap)-Math.abs(a.percentileGap))};
+}
+
+function compare(before,after,snapshots,day,allowed) {
+  const trouble = [], warnings = [], summary = {};
+  const requireReview = flag => {
+    flag.signature = JSON.stringify([flag.board,flag.kind,flag.id,flag.before,flag.after]);
+    if(!allowed.has(flag.signature)) trouble.push(flag);
+    return flag;
+  };
+  const fields = ['age','birthDate','role','raw','productionMultiplier','ageMultiplier','positionWeight','anchor'];
+  for(const board of Object.keys(after)){
+    const a = before[board], b = after[board];
+    const byKey = new Map(a.map(r=>[r.key,r]));
+    const byId = new Map();
+    const candidateIds = new Map(), priorCounts = new Map();
+    for(const r of a) if(idValid(r.id)){
+      priorCounts.set(r.id,(priorCounts.get(r.id)||0)+1);
+      byId.set(r.id,r);
+    }
+    for(const r of b) if(idValid(r.id)) candidateIds.set(r.id,(candidateIds.get(r.id)||0)+1);
+    const flags = [];
+    const paired = new Set();
+    let unmatched = 0, changed = 0;
+    for(const now of b){
+      const sameName = byKey.get(now.key);
+      if(!POSITIONS.has(now.pos) || !Number.isFinite(now.fv) || now.fv<=0){
+        // Structural invalid quotes cannot be approved.
+        const flag = {board,kind:'invalid-quote',key:now.key,id:now.id,before:sameName?.fv??null,after:now.fv};
+        trouble.push(flag); flags.push(flag);
+        continue;
+      }
+      if(idValid(now.id) && candidateIds.get(now.id)>1 && (candidateIds.get(now.id)>priorCounts.get(now.id) || !priorCounts.has(now.id))){
+        const flag = {board,kind:'new-id-collision',key:now.key,id:now.id,before:priorCounts.get(now.id)??0,after:candidateIds.get(now.id)};
+        trouble.push(flag); flags.push(flag);
+      }
+      if(sameName && idValid(sameName.id) && now.id!==sameName.id){
+        flags.push(requireReview({board,kind:'identity-drift',key:now.key,id:sameName.id,before:sameName.id,after:now.id}));
+        continue;
+      }
+      const verified = idValid(now.id) && priorCounts.get(now.id)===1 && candidateIds.get(now.id)===1;
+      const prev = verified ? byId.get(now.id) : sameName?.id===now.id ? sameName : null;
+      if(!prev){
+        unmatched++;
+        warnings.push({board,kind:'new-or-unmatched-quote',key:now.key,id:now.id,pos:now.pos,fv:now.fv});
+        continue;
+      }
+      paired.add(prev.key);
+      if(now.fv!==prev.fv) changed++;
+      if(prev.pos!==now.pos){
+        flags.push(requireReview({board,kind:'position-drift',key:now.key,id:now.id||now.key,before:prev.pos,after:now.pos}));
+      }
+      if(trip(prev.fv,now.fv)){
+        flags.push(requireReview({board,kind:'large-fv-move',key:now.key,id:now.id||now.key,before:prev.fv,after:now.fv,
+          position:now.pos,identity:verified?'exact-id':'same-key-only',
+          inputs:Object.fromEntries(fields.filter(f=>prev[f]!==now[f]).map(f=>[f,[prev[f],now[f]]])),
+          context:Object.fromEntries(fields.map(f=>[f,now[f]]))}));
+      }
+    }
+    for(const row of a) if(!paired.has(row.key) && !b.some(r=>r.key===row.key)){
+      const isLoss = board==='static';
+      const flag = {board,kind:isLoss?'missing-static-quote':'roster-quote-left-board',key:row.key,
+        id:row.id||row.key,before:row.fv,after:null};
+      if(isLoss) flags.push(requireReview(flag)); else warnings.push(flag);
+    }
+    summary[board] = {baseline:a.length,candidate:b.length,matched:paired.size,changed,unmatched,flags};
+  }
+  const market = marketAudit(after['league-first'],snapshots,day);
+  return {status:trouble.length?'REVIEW_REQUIRED':'PASS',asOf:day,threshold:'>=15% and >=250 FV',
+    boards:summary,trouble,warnings,market:{status:market.coverage.length?'compared':'not supplied',...market}};
+}
+
+function main(argv) {
+  const paths = {market:[]}, known = new Set(['base','candidate','as-of','review','out','market']);
+  for(let i=0;i<argv.length;i+=2){
+    const key=argv[i].slice(2), value=argv[i+1];
+    assert.ok(known.has(key) && value && !value.startsWith('--'), 'Unknown or missing argument: '+argv[i]);
+    if(key==='market') paths.market.push(value); else paths[key]=value;
+  }
+  assert.ok(paths.base && paths.candidate && paths['as-of'], 'Use --base DIR --candidate DIR --as-of YYYY-MM-DD');
+  const allowed = new Set();
+  if(paths.review){
+    for(const row of read(paths.review)){
+      assert.ok(typeof row.signature==='string' && typeof row.reason==='string' && row.reason.trim().length>=12,
+        'Review requires exact signature and a written reason');
+      assert.ok(!allowed.has(row.signature), 'Duplicate review record');
+      allowed.add(row.signature);
+    }
+  }
+  const report = compare(replay(paths.base,paths['as-of']),replay(paths.candidate,paths['as-of']),
+    paths.market.map(read),paths['as-of'],allowed);
+  const json=JSON.stringify(report,null,2)+'\n';
+  if(paths.out) fs.writeFileSync(paths.out,json);
+  else process.stdout.write(json);
+  if(report.trouble.length) process.exitCode=1;
+}
+if(require.main===module) main(process.argv.slice(2));
+module.exports={replay,compare,marketAudit,rank};
