@@ -99,6 +99,8 @@ async function check(browser, width) {
     assert.match(await board.locator('tbody tr').first().innerText(),/1,591.24/);
     await board.getByRole('button',{name:"Show Landry's Hat trades"}).click();
     assert.match(await comps.locator('.log-active-team').innerText(),/Landry.s Hat/);
+    const teamPicker=comps.getByLabel('Team',{exact:true});
+    assert.equal(await teamPicker.inputValue(),'4');
     assert(await page.evaluate(()=>{
       const header=document.querySelector('.log-app-shell.td-reorg-shell');
       const heading=document.getElementById('logTradeHistoryTitle');
@@ -107,7 +109,30 @@ async function check(browser, width) {
     assert.match(await firstCard.innerText(),/Landry.s Hat/);
     await comps.getByRole('button',{name:'Clear team'}).click();
     assert.equal(await comps.locator('.log-active-team').isVisible(),false);
+    assert.equal(await teamPicker.inputValue(),'');
+    assert.equal(await teamPicker.locator('option').count(),13);
     assert.match(await firstCard.innerText(),/Jun 25, 2024/);
+    for(let teamId=1;teamId<=12;teamId++){
+      const ids=new Set(archive.trade_comps.filter(t=>t.sides.some(s=>s.roster_id===teamId)).map(t=>t.transaction_id));
+      await teamPicker.selectOption(String(teamId));
+      assert.match(await status.textContent(),new RegExp(`of ${ids.size} matching trades`));
+      const shown=await comps.locator('article').evaluateAll(cards=>cards.map(c=>c.dataset.tradeId));
+      assert.equal(shown.length,Math.min(12,ids.size));
+      assert.ok(shown.every(id=>ids.has(id)));
+    }
+    await teamPicker.selectOption('4');
+    await comps.getByText('More filters',{exact:true}).click();
+    await comps.getByLabel('Season').selectOption('2025');
+    assert.equal(await teamPicker.inputValue(),'4');
+    const yearTeamIds=new Set(archive.trade_comps.filter(t=>t.league_season==='2025'&&t.sides.some(s=>s.roster_id===4))
+      .map(t=>t.transaction_id));
+    assert.match(await status.textContent(),new RegExp(`of ${yearTeamIds.size} matching trades`));
+    assert.ok((await comps.locator('article').evaluateAll(cards=>cards.map(c=>c.dataset.tradeId)))
+      .every(id=>yearTeamIds.has(id)));
+    await comps.getByLabel('Season').selectOption('all');
+    await comps.getByText('More filters',{exact:true}).click();
+    await teamPicker.selectOption('');
+    assert.equal(await comps.locator('.log-active-team').isVisible(),false);
     if(process.env.COMPS_SCREENSHOT && width===390){
       await page.evaluate(()=>window.scrollTo(0,0));
       await page.screenshot({path:process.env.COMPS_SCREENSHOT});

@@ -290,6 +290,7 @@
   }
   function card(trade, seasons, newestSeason, grade, names) {
     const article=text('article',null,'log-trade-comp-card');
+    article.dataset.tradeId=trade.transaction_id;
     const fullName=id=>teamName(names,trade.league_season,id);
     const header=text('header',null,'log-score-header');
     const title=text('h3',null);
@@ -383,6 +384,7 @@
     search.type = 'search';
     search.placeholder = 'Player, team or pick year';
     search.autocomplete = 'off';
+    const team=text('select'); team.setAttribute('aria-label','Team'); option(team,'','All teams');
     const year = text('select'); option(year, 'all', 'All seasons');
     const shape = text('select');
     [['all','All trades'],['picks','With draft picks'],['players','Players only'],['faab','With FAAB']]
@@ -394,7 +396,9 @@
     const filterFields=text('div',null,'log-score-filter-fields');
     filterFields.append(labeled('Season',year),labeled('Trade type',shape));
     filterOptions.append(text('summary','More filters'),filterFields);
-    filters.append(labeled('Search', search), labeled('Sort',order),filterOptions);
+    const searchField=labeled('Search',search);
+    searchField.classList.add('log-trade-search-field');
+    filters.append(searchField,labeled('Team',team),labeled('Sort',order),filterOptions);
     filters.hidden = true;
     const status = text('p', ''); status.setAttribute('role', 'status'); status.tabIndex = -1;
     const freshness = text('p', '');
@@ -447,12 +451,24 @@
       selectedTeam=null;
       shown=PAGE_SIZE;
       render();
-      search.focus();
+      team.focus();
+    });
+    team.addEventListener('change',()=>{
+      const id=Number(team.value);
+      selectedTeam=lastBoard?.standings.some(r=>r.id===id)?id:null;
+      shown=PAGE_SIZE;
+      render();
     });
     const signed=c=>c===0?'0.00':(c>0?'+':'')+fmtPoints(c/100);
     function renderLeaderboard(){
       if(!archive)return;
       lastBoard=leaderboardRows(archive,gradeData,year.value);
+      const options=lastBoard.standings.slice().sort((a,b)=>a.name.localeCompare(b.name)||a.id-b.id);
+      const signature=JSON.stringify(options.map(r=>[r.id,r.name]));
+      if(team.dataset.options!==signature){
+        team.dataset.options=signature;
+        team.replaceChildren(new Option('All teams',''),...options.map(r=>new Option(r.name,String(r.id))));
+      }
       tbody.replaceChildren();
       const seasonText=year.value==='all'?'All seasons':year.value;
       boardStatus.textContent=gradeData
@@ -483,6 +499,7 @@
       table.hidden=!lastBoard.standings.length;
     }
     function renderTeamFilter(){
+      team.value=selectedTeam===null?'':String(selectedTeam);
       teamFilter.hidden=selectedTeam===null;
       if(selectedTeam===null)return;
       const r=lastBoard?.standings.find(r=>r.id===selectedTeam);
