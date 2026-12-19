@@ -1,5 +1,5 @@
 // Usage: node scripts/validation/trade_comps_browser.cjs (Playwright and Chromium required).
-// Runs the actual Market Research page, blocking all external network requests.
+// Runs the actual Trade Comps tab, blocking all external network requests.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -52,10 +52,19 @@ async function check(browser, width) {
       render();
       return [sideTotal('A'),sideTotal('B'),tradeVerdictTotals()];
     });
-    await page.locator('button[data-td-tab="market"]').click();
-    assert.equal(requests,0,'History must not load until drawer is opened');
-    const comps = page.locator('#logTradeComps');
-    await comps.locator('summary').press('Enter');
+    const market = page.locator('button[data-td-tab="market"]');
+    await market.click();
+    assert.equal(await page.evaluate(() => location.hash), '#market-research');
+    assert.equal(await page.locator('#tdPane-market').isVisible(), true);
+    assert.equal(await page.locator('#tdPane-market #logTradeComps').count(), 0);
+    assert.equal(requests,0,'History must only load when the Trade Comps tab is visited');
+    const tab = page.getByRole('button',{name:'Trade Comps',exact:true});
+    await tab.press('Enter');
+    const comps = page.locator('#tdPane-comps #logTradeComps');
+    assert.equal(await tab.getAttribute('aria-current'), 'page');
+    assert.equal(await tab.getAttribute('aria-controls'), 'tdPane-comps');
+    assert.equal(await page.evaluate(() => location.hash), '#trade-comps');
+    assert.equal(await comps.isVisible(), true);
     if (width === 320) {
       await comps.getByRole('button',{name:'Retry'}).click();
       assert.equal(requests, 2);
@@ -83,10 +92,22 @@ async function check(browser, width) {
     const box = await comps.boundingBox();
     assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1);
     assert.equal(await comps.evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const navWidth = await page.locator('.log-app-nav-inner').evaluate(el => [el.scrollWidth,el.clientWidth]);
+    assert.ok(navWidth[0] <= navWidth[1] + 1, 'All four tabs and utility links fit the header');
     await search.fill('this-name-does-not-match');
     assert.match(await status.textContent(), /No completed trades/);
     await page.locator('button[data-td-tab="build"]').click();
     assert.equal(await comps.isVisible(),false);
+    await page.goBack();
+    assert.equal(await comps.isVisible(),true);
+    assert.equal(await search.inputValue(),'this-name-does-not-match');
+    await page.goto('https://log-comps-test.invalid/index.html#team-research', {waitUntil:'load'});
+    await page.waitForFunction(() => document.documentElement.dataset.tradeDeskTab === 'team');
+    await page.goto('https://log-comps-test.invalid/index.html#trade-comps', {waitUntil:'load'});
+    await page.waitForFunction(() => document.documentElement.dataset.tradeDeskTab === 'comps');
+    assert.equal(await comps.isVisible(),true);
+    await page.locator('button[data-td-tab="build"]').click();
     assert.deepEqual(await page.evaluate(() => [sideTotal('A'),sideTotal('B'),tradeVerdictTotals()]),initialTrade);
     assert.deepEqual(errors,[]);
   } finally {
