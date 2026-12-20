@@ -482,7 +482,7 @@
   }
 
   function runtimeRoleFromDepth(pos, depthChartOrder) {
-    const depth = Number(depthChartOrder);
+    const depth = Number.isSafeInteger(depthChartOrder) && depthChartOrder >= 1 ? depthChartOrder : null;
     if (pos === 'QB') {
       if (depth === 1) return 'Starter';
       if (depth === 2) return 'Understudy';
@@ -549,6 +549,18 @@
       return;
     }
 
+    // The current inline engine owns identity, valid depth-order metadata and
+    // receipt freshness. Do not re-apply accepted/rejected roster input by
+    // name in this legacy overlay after the canonical merge returns.
+    if (typeof rosterValuationRole === 'function') {
+      global.TD_RUNTIME_PLAYER_VALUE_GUARD = {
+        marker: MARKER,
+        floor: MISSING_MODEL_FLOOR,
+        runtimeRoleFromDepth,
+      };
+      return;
+    }
+
     const originalProductionMultiplier = global.productionMultiplier;
     global.productionMultiplier = function runtimeGuardedProductionMultiplier(name, role) {
       const key = keyFor(name);
@@ -566,7 +578,7 @@
       global.mergeLiveRoster = function runtimeGuardedMergeLiveRoster(data) {
         const beforeKeys = new Set(Object.keys(PLAYER_DB));
         const result = originalMergeLiveRoster(data);
-        applyPersonalPayload(data, beforeKeys);
+        if (result !== false) applyPersonalPayload(data, beforeKeys);
         return result;
       };
     }
@@ -576,7 +588,7 @@
       global.mergeLeagueRosters = function runtimeGuardedMergeLeagueRosters(data) {
         const beforeKeys = new Set(Object.keys(PLAYER_DB));
         const result = originalMergeLeagueRosters(data);
-        applyLeaguePayload(data, beforeKeys);
+        if (result !== false) applyLeaguePayload(data, beforeKeys);
         return result;
       };
     }
