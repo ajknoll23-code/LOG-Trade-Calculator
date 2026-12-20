@@ -193,6 +193,8 @@ def live_js_values():
         re.search(r"function normalizeName\(s\)\{.*?\n\}", text, re.S).group(0),
         _extract_function(text, "productionMultiplier"),
         _extract_function(text, "ageMultiplier"),
+        _extract_function(text, "tradeVerifiedISOCalendarDay"),
+        _extract_function(text, "tradeRBAgeBirthDate"),
         _extract_function(text, "fractionalAgeFromBirthDate"),
         _extract_function(text, "rbMonotoneAgeAnchor"),
         _extract_function(text, "rbContinuousAgeMultiplier"),
