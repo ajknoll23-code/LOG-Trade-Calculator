@@ -128,6 +128,34 @@ function marketAudit(rows, snapshots, day) {
   return {coverage,flags:flags.sort((a,b)=>Math.abs(b.percentileGap)-Math.abs(a.percentileGap))};
 }
 
+const ageAuditName=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  .replace(/\b(?:jr|sr|ii|iii|iv)\b/g,'').replace(/[^a-z0-9]/g,'');
+const ageAuditGroup=pos=>({DE:'DL',DT:'DL',NT:'DL',EDGE:'DL',ILB:'LB',MLB:'LB',OLB:'LB',CB:'DB',FS:'DB',SS:'DB',S:'DB'}[pos]||pos);
+function birthdayInputAudit(rows, cache, day){
+  const ageDate=isoDay(day),captured=cache?._fetched_at;
+  if(!Number.isFinite(captured)||captured<=0||captured*1000>=ageDate.getTime()+DAY||
+      !cache.players||typeof cache.players!=='object'||Array.isArray(cache.players))return {status:'no-dated-catalog',checked:0,flags:[]};
+  const counts=new Map();
+  for(const r of rows)if(idValid(r.id))counts.set(r.id,(counts.get(r.id)||0)+1);
+  const out={status:'checked',checked:0,skipped:0,flags:[]};
+  for(const quote of rows){
+    const p=counts.get(quote.id)===1?cache.players[quote.id]:null;
+    const names=ageAuditName(p?.full_name||(p?.first_name&&p?.last_name?p.first_name+' '+p.last_name:''));
+    const positions=[p?.position,...(Array.isArray(p?.fantasy_positions)?p.fantasy_positions:[])].map(ageAuditGroup);
+    if(!p||!names||names!==ageAuditName(quote.key)||!positions.includes(quote.pos)||!Number.isInteger(quote.age)){
+      out.skipped++;continue;
+    }
+    const dob=p.birth_date;
+    let birth;
+    try{birth=isoDay(dob);}catch{out.skipped++;continue;}
+    const observed=ageDate.getUTCFullYear()-birth.getUTCFullYear()-Number(day.slice(5)<dob.slice(5));
+    if(observed<18||observed>55){out.skipped++;continue;}
+    out.checked++;
+    if(observed!==quote.age)out.flags.push({kind:'verified-whole-age-review',key:quote.key,id:quote.id,pos:quote.pos,published:quote.age,verified:observed,asOf:day});
+  }
+  return out;
+}
+
 function compare(before,after,snapshots,day,allowed) {
   const trouble = [], warnings = [], summary = {};
   const requireReview = flag => {
@@ -224,12 +252,15 @@ function main(argv) {
       allowed.add(row.signature);
     }
   }
-  const report = compare(replay(paths.base,paths['as-of']),replay(paths.candidate,paths['as-of']),
-    paths.market.map(read),paths['as-of'],allowed);
+  const candidate=replay(paths.candidate,paths['as-of']);
+  const report = compare(replay(paths.base,paths['as-of']),candidate,paths.market.map(read),paths['as-of'],allowed);
+  const catalog=path.join(paths.candidate,'data/players_cache.json');
+  report.ageInput=birthdayInputAudit(candidate['league-first'],fs.existsSync(catalog)?read(catalog):null,paths['as-of']);
+  report.warnings.push(...report.ageInput.flags);
   const json=JSON.stringify(report,null,2)+'\n';
   if(paths.out) fs.writeFileSync(paths.out,json);
   else process.stdout.write(json);
   if(report.trouble.length) process.exitCode=1;
 }
 if(require.main===module) main(process.argv.slice(2));
-module.exports={replay,compare,marketAudit,rank};
+module.exports={replay,compare,marketAudit,rank,birthdayInputAudit};

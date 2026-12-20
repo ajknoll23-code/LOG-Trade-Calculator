@@ -8,11 +8,22 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..');
 const baseline=process.env.TRADE_PRICE_BASELINE||'6e6f348ca20a171c0765c97097495b7f63b44eb1';
 const files=['index.html','scripts/team_utility_projection_runtime.js'];
-const read=(file,base)=>base?execFileSync('git',['show',baseline+':'+file],{cwd:root,maxBuffer:8*1024*1024,encoding:'utf8'}):fs.readFileSync(path.join(root,file),'utf8');
+const read=(file,base)=>!base&&file==='index.html'&&process.env.TRADE_PRICE_CANDIDATE?fs.readFileSync(process.env.TRADE_PRICE_CANDIDATE,'utf8'):base?execFileSync('git',['show',baseline+':'+file],{cwd:root,maxBuffer:8*1024*1024,encoding:'utf8'}):fs.readFileSync(path.join(root,file),'utf8');
 const league=JSON.parse(fs.readFileSync(path.join(root,'data/league_rosters.json')));
 const mine=JSON.parse(fs.readFileSync(path.join(root,'data/my_roster.json')));
 const day='2026-12-20T00:00:00Z';
-const allowed=new Map(Object.entries({'mason rudolph':[7150,1073],'jawhar jordan':[885,604],'will shipley':[1077,734],'jaylen wright':[1077,734],'raheim sanders':[1077,734],'james conner':[668,455]}));
+const runtimeAllowed=new Map(Object.entries({'mason rudolph':[7150,1073],'jawhar jordan':[885,604],'will shipley':[1077,734],'jaylen wright':[1077,734],'raheim sanders':[1077,734],'james conner':[668,455]}));
+const ageRelease=require('../../model/releases/dec20-verified-whole-year-age-inputs/receipt.json');
+const ageAllowed=new Map(Object.entries(ageRelease.players).filter(([,r])=>r.league_first_fv[0]!==r.league_first_fv[1])
+ .map(([key,r])=>[key,r.league_first_fv]));
+const testCase=process.env.TRADE_PRICE_CASE||'full-audit';
+if(!['full-audit','runtime-only','age-only'].includes(testCase))throw Error('Unsupported quote audit fixture');
+function expected(order){
+ const map=new Map();
+ if(order&&testCase!=='age-only')for(const pair of runtimeAllowed)map.set(...pair);
+ if(testCase!=='runtime-only')for(const pair of ageAllowed)map.set(...pair);
+ return map;
+}
 async function board(browser,base,order){
  const page=await browser.newPage();
  const errors=[];
@@ -47,7 +58,8 @@ async function board(browser,base,order){
    assert.deepEqual(Object.keys(a),Object.keys(b));
    const changed=Object.keys(a).filter(k=>a[k]!==b[k]).sort();
    details.push({order:order||'static',players:Object.keys(a).length,changed:changed.map(k=>[k,a[k],b[k]])});
-   assert.deepEqual(changed,order?[...allowed.keys()].sort():[]);
+   const allowed=expected(order);
+   assert.deepEqual(changed,[...allowed.keys()].sort());
    for(const k of changed)assert.deepEqual([a[k],b[k]],allowed.get(k));
   }
   console.log(JSON.stringify(details));
