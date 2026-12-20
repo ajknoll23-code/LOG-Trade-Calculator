@@ -86,6 +86,10 @@ def replay(receipts):
         freeze=json.loads((HERE/'idp-forward-freeze.json').read_text())
         replay('freeze_idp.py','idp-forward-freeze.json',['--snap-data',receipts,'--raw-data',receipts,
                '--cache',cache,'--study',HERE/'idp-splash-results.json','--capture',freeze['as_of_utc']])
+        bio=t/'bio-validation.json'
+        command('bio_registry.py',['--players',receipts/'players.csv','--out',bio])
+        replay('idp_quote_coverage.cjs','idp-quote-coverage-results.json',
+               [HERE/'idp-forward-freeze.json',bio],'node',True)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)

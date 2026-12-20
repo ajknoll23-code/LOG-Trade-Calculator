@@ -158,6 +158,16 @@ class EvidenceAndSafety(unittest.TestCase):
         self.assertEqual(r['mapped_rate_mae_per_100'],{'raw':1,'smoothed':0})
         self.assertEqual(r['full_log_rate_mae_per_100'],{'raw':1,'smoothed':0})
 
+    def test_coverage_never_converts_rates_to_fv(self):
+        observed=read('idp-quote-coverage-results.json')
+        self.assertEqual(observed['board_rows'],660)
+        self.assertEqual(observed['price_updates'],0)
+        self.assertEqual(sum(p['matched_diagnostic_signal'] for p in observed['results'].values()),137)
+        for x in observed['results'].values():
+            self.assertEqual(x['matched_diagnostic_signal'],x['rate_up']+x['rate_down'])
+            self.assertEqual(x['current_quotes'],x['matched_diagnostic_signal']+x['uncertain_identity']+
+                             x['position_mismatch']+x['not_in_forward_signal'])
+
     def test_idp_rate_gate_not_misdescribed_as_all_positions(self):
         r=read('idp-splash-results.json')
         self.assertEqual(r['score_check']['official_comparisons'],804)

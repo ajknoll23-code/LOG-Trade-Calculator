@@ -42,8 +42,11 @@ total-score error). The direction is more secure than the amount of damping.
 Splitting [corner versus safety](idp-role-results.json) slightly improved
 DB pooled rate error but worsened corners, so the frozen test stays broad.
 The exact [forward receipt](idp-forward-freeze.json) freezes **339**
-LB/DB forecasts (197 DB, 142 LB). Both rows are identical in role and
-tackles; no price is recorded. The first wholly untouched LOG weeks are
+LB/DB forecasts (197 DB, 142 LB). The baseline and challenger use the
+same role and tackles; no price is recorded. The [current quote coverage
+audit](idp-quote-coverage-results.json) matches 137 of 173 current LB/DB
+quotes, using a direct current GSIS ID or a unique exact full-name and
+birth-date bridge. Conflicting and unlinked records remain out. The first wholly untouched LOG weeks are
 16–17, a pipeline check only, not a release decision. The
 [checkpoint scorer](score_forward_idp.py) refuses any result with unfinished
 games, incomplete snap or stat receipts, or post-kickoff predictions. No

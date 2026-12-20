@@ -314,3 +314,14 @@ splash rate, tackles still fixed). Do not search more k values or
 replace the registered variant after observing holdout data. Report
 whether 800 is uniquely supported across historical and 2026 diagnostic
 windows or whether only the general damping direction is supported.
+
+## O. Current quote coverage of the forward IDP signal
+
+Read the exact roster-hydrated production quote board without changing
+it. Match its exact, unique Sleeper IDs to the frozen GSIS records using
+the committed identity cache; require matching position and validate the
+existing fixed-price controls. Report what share of current LB/DB quotes
+have eligible signal coverage, offense/nonmatching quotes excluded, and
+how different the underlying production rates are. Do not convert
+a rate change to FV or assume a missing record should be discounted.
+This is a coverage and size audit, not scientific evidence for prices.
