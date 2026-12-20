@@ -118,6 +118,11 @@
     if (!isObject(grade) || grade.type!==expected.type || !['scored','incomplete','pending_pick','unverified_pick','unverified_time','not_scored'].includes(grade.status) ||
         !['scored','pick_moved','incomplete','pending_pick','unverified_pick','unknown','not_scored'].includes(grade.team_status) ||
         [grade.points,grade.team_points].some(n=>n!==null&&(!Number.isFinite(n)||Math.abs(n)>100000))) return false;
+    const careerNumeric=['scored','incomplete'].includes(grade.status);
+    const teamNumeric=['scored','incomplete','pick_moved'].includes(grade.team_status);
+    if (careerNumeric!==(grade.points!==null)||teamNumeric!==(grade.team_points!==null)||
+        (grade.team_status==='pick_moved'&&(expected.type!=='pick'||grade.team_points!==0))||
+        (grade.status==='pending_pick'&&(expected.type!=='pick'||grade.name!==undefined))) return false;
     if (expected.type==='player') return grade.player_id===expected.player_id && typeof grade.name==='string';
     if (expected.type==='pick') return String(grade.season)===String(expected.season) && grade.round===expected.round &&
       grade.original_roster_id===expected.original_roster_id && (grade.name===undefined || (typeof grade.name==='string'&&hasInt(grade.overall,1000)&&hasInt(grade.drafted_by,100)));
@@ -151,6 +156,15 @@
          Math.abs(g.team_points-assets.reduce((n,a)=>n+(a.team_points||0),0))>=.011) return null;
       normalizedSides.push({...g,assets});
     }
+    // The summary state must reconcile to the matched assets as well as the sums.
+    // An unresolved pick is Open on both leaderboards, even after that pick has moved.
+    const assets=normalizedSides.flatMap(side=>side.assets);
+    const open=assets.some(asset=>asset.status==='pending_pick');
+    const expectedStatus=assets.some(asset=>!['scored','pending_pick','not_scored'].includes(asset.status))
+      ?'incomplete':open?'open_picks':'graded';
+    const expectedTeamStatus=assets.some(asset=>!['scored','pending_pick','pick_moved','not_scored'].includes(asset.team_status))
+      ?'incomplete':open?'open_picks':'graded';
+    if(row.status!==expectedStatus||row.team_status!==expectedTeamStatus)return null;
     function matchesOutcome(field, leaders, margin){
       const totals=normalizedSides.map(s=>[s.roster_id,Math.round(s[field]*100)]).sort((a,b)=>b[1]-a[1]);
       const top=totals.filter(a=>a[1]===totals[0][1]).map(a=>a[0]);
@@ -841,11 +855,11 @@
       try {
         gradeData=await readCurrent('trade_grades.json',parseGrades);
         const matched=archive.trades.map(t=>matchGrade(t,gradeData)).filter(Boolean);
-        const open=matched.filter(g=>g.status==='open_picks').length;
-        const incomplete=matched.filter(g=>g.status==='incomplete').length;
+        const open=matched.filter(g=>g.team_status==='open_picks').length;
+        const incomplete=matched.filter(g=>g.team_status==='incomplete').length;
         const latest=Object.keys(gradeData.through).filter(y=>gradeData.through[y]>0).sort().at(-1);
         gradeStatus.textContent=(gradeData.through[latest]?`Pts through ${latest} W${gradeData.through[latest]}`:'')+
-          (matched.length<archive.trades.length?` · ${matched.length} of ${archive.trades.length} scored`:'')+
+          (matched.length<archive.trades.length?` · ${matched.length} of ${archive.trades.length} matched`:'')+
           (incomplete?` · ${incomplete} partial`:'');
         gradeStatus.dataset.scored=String(matched.length);
         freshness.textContent += ` ${open} trades have open picks.`;

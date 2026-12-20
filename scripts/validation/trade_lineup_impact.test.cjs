@@ -1,12 +1,12 @@
 const test=require('node:test'), assert=require('node:assert/strict');
-const {settings,ownership,projections,optimize,scenario,sideTeams}=require('../../assets/log_lineup_impact.js');
+const {settings,ownership,projections,optimize,scenario,sideTeams,weeklyProjectionURL}=require('../../assets/log_lineup_impact.js');
 const league_id='1326679131051532288';
 const cfg=settings({league_id,season:'2026',roster_positions:['QB','FLEX','SUPER_FLEX','IDP_FLEX','BN'],
  scoring_settings:{pass_td:4,rec:.5,idp_tkl_solo:1.5}});
 const receipts=Array.from({length:12},(_,i)=>({league_id,roster_id:i+1,players:[String(i+1),String(i+41)],
  taxi:[String(i+41)],reserve:[]}));
 const record=(id,stats,positions=['QB'],injury_status)=>({player_id:String(id),week:16,season:'2026',
- season_type:'regular',game_id:'test',last_modified:Date.now(),stats,
+ season_type:'regular',category:'proj',game_id:'test',updated_at:Date.now(),stats,
  player:{fantasy_positions:positions,first_name:'Test',last_name:String(id),injury_status}});
 const scores=(...players)=>new Map(players.map(([id,total,tags])=>[String(id),{id:String(id),total,tags}]));
 test('uses actual slots, scoring and 12 exact ownership rows, removes taxi',()=>{
@@ -15,11 +15,13 @@ test('uses actual slots, scoring and 12 exact ownership rows, removes taxi',()=>
  assert.deepEqual([...ownership(receipts).teams.get('1')],['1']);
  assert.equal(ownership(receipts).owners.get('41'),'1');
  assert.throws(()=>ownership(receipts.slice(1)));
+ const truncated=structuredClone(receipts); delete truncated[0].reserve;
+ assert.throws(()=>ownership(truncated),/reserve\/taxi data is incomplete/);
  assert.throws(()=>ownership(receipts.map(r=>({...r,players:['1']}))));
 });
 test('applies LOG weights; zeros are measurable, missing or definitely unavailable rows are not',()=>{
- const result=projections([record(1,{pass_td:2}),record(2,{rec:4},['WR']),
-   record(3,{idp_tkl_solo:8},['DB'],'Out'),record(4,{rec:0},['WR']),
+ const result=projections([record(1,{pass_yd:0,pass_int:0,pass_td:2}),record(2,{rec:4,rec_yd:0,rec_td:0},['WR']),
+   record(3,{idp_tkl_solo:8},['DB'],'Out'),record(4,{rec:0,rec_yd:0,rec_td:0},['WR']),
    record(5,{pts_ppr:50},['WR'])],cfg,16);
  assert.equal(result.scores.get('1').total,8);
  assert.equal(result.scores.get('2').total,2);
@@ -71,4 +73,23 @@ test('assigns senders by exact IDs and rejects wrong teams, unverified quotes, a
  assert.throws(()=>sideTeams(o,{A:[{id:null,name:'What-if'}],B:[]},{A:'',B:''}));
  assert.throws(()=>sideTeams(o,{A:[{id:'1'},{id:'2'}],B:[]},{A:'',B:''}));
  assert.deepEqual(sideTeams(o,{A:[{id:'1'}],B:[]},{A:'',B:'2'}),{A:'1',B:'2'});
+});
+
+test('the browser requests exact weekly detailed projections from the verified .app feed',()=>{
+ const url=weeklyProjectionURL('2026',16);
+ assert.equal(url.origin,'https://api.sleeper.app');
+ assert.equal(url.pathname,'/projections/nfl/2026/16');
+ assert.equal(url.searchParams.get('season_type'),'regular');
+ assert.deepEqual(url.searchParams.getAll('position[]'),['QB','RB','WR','TE','K','DL','LB','DB']);
+});
+test('missing core projection cannot become zero, and inactive status cannot be masked by Questionable',()=>{
+ const rec=record(2,{rec:4,rec_yd:0,rec_td:0},['WR','DB']);
+ const wrong=record(3,{rec:6},['WR']);
+ const out=record(4,{rec:9,rec_yd:0,rec_td:0},['WR'],'Questionable');
+ out.player.status='Inactive';
+ const r=projections([rec,wrong,out],cfg,16);
+ assert.deepEqual(r.scores.get('2').tags,['WR']);
+ assert(!r.scores.has('3'));
+ assert(!r.scores.has('4'));
+ assert.throws(()=>projections([{...rec,category:'stats'}],cfg,16),/did not match/);
 });
