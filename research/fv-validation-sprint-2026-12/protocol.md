@@ -222,3 +222,68 @@ the exact same current shadow engine and frozen weekly target used in C.
 Because C's results were already observed, this is explicitly
 retrospective sizing, not independent confirmation. Report whether
 the same numerical gates would pass and do not promote even if they do.
+
+## L. IDP tackles and splash plays have different sample reliability
+
+Test only the per-snap production component, not market values, weekly
+lineup replacements, or IDP positional weights. Require exact PFR-GSIS
+joins and a stable PFR defensive-position label; no special handling
+for dual eligibility. Current 2026 official box scores audit category
+conversion only. Core components are solo tackles, assisted tackles,
+sacks, interceptions, and passes defended. Omit TFL/QB hits, return and
+fumble points, and other scoring categories rather than guess their
+historical equivalence.
+
+Annual anchor eligibility: >=200 verified defensive snaps. Fit 2017–19
+anchors; separate holdout 2021 (2022–23) and 2023 (2024–25). Use
+65/35 next-two-season mapped points and snaps. Baseline forecasts
+observed tackle plus splash points per snap. Candidate keeps tackle
+rate unchanged, shrinking only sacks/interceptions/pass-breakup
+points toward the same-position development average. Freeze
+pseudo-snap count from [0,100,200,400,800] by development-only future
+rate MAE per position. Primary target per 100 future snaps requires
+at least 200 weighted future snaps; secondary total production includes
+zero-workload outcomes and an identical banded common snap projection.
+Require >=5% lower rate error vs raw, improvement in both holdout
+blocks, no worsening in total forecast error, and 2026 audit mapping
+>=95% comparable within 0.01 points for the included categories.
+A success is a historical component-level lead, not a release.
+
+Source audit amendment for L, before fitting: nflverse player-stat tackle
+categories did not reproduce the same games' Sleeper tackle categories
+(solo 1,877/2,247 exact and assists 1,931/2,247 exact on the direct field
+crosswalk). Do not substitute those labels. Use annual Sleeper regular-season
+stat rows for the named scoring fields, exact ID joins, and PFR solely for
+defensive snap denominators. The 2026 audit compares Sleeper raw categories
+scored using the LOG settings to the separate official LOG matchup totals.
+No candidate, outcome dates, or accuracy thresholds changed.
+
+Follow-up L2 is diagnostic only, with the same fitted smoothing and priors:
+player-ID clustered intervals for the locked historical comparison, plus
+a 2025-anchor transport test on separately scored 2026 Weeks 1–7 and
+8–14 (also show 1–14). A diagnostic row requires >=200 realized snaps.
+No tuning against 2026, no Week 15, no use of 2026 in historical model
+selection. Use the actual 2026 full LOG totals as a separate sensitivity
+target when complete raw weekly receipts can be joined by exact identity.
+
+## M. Forward shadow receipt for the surviving IDP signal
+
+Freeze baseline and smoothed splash rates from **2026 Weeks 1–14 only** for
+the two positions that met L's criteria. Exact stable GSIS identity and
+>=200 defensive snaps; preserve tackles, other LOG categories, roster
+ratings, and every FV price. Save source receipt digests and sample
+sizes. The first untouched LOG regular-season evaluation will be Weeks
+16–17 (Week 15 was already under way). Treat those two weeks as a
+pipeline check only. Evaluate later, separately dated prospective
+games before any formula change. A live-price gate also needs full
+LOG points or realistic lineup contribution, point-in-time current
+formula parity, capped board moves, and no double counting of production
+inputs that already estimate opportunity or role.
+
+Diagnostic L3: without retuning, tag anchor splash rates >=1.5x their
+development position average. Compare one-period spikes to repeat
+evidence (the preceding season also >=1.5x with at least 300 snaps).
+A player without enough previous data is labeled separately. Check
+whether shrinking a persistent playmaker is materially more harmful
+than shrinking a one-period spike. This is a subgroup safety diagnostic
+with small samples, not an exception to the model selected in L.
