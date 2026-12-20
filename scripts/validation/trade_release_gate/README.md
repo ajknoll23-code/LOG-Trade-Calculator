@@ -51,7 +51,9 @@ node scripts/validation/trade_release_gate/check_quote_release.cjs \
 Use the same explicit UTC day on both boards. The report covers the full
 static database and the roster hydrations in both orders; it does not
 call real-time feeds. Nonpositive or invalid quotes and new duplicate IDs
-fail closed. Identity/position changes, removed static quotes and FV moves
+fail closed. The gate also rejects role-based promotions of runtime-only
+production floors (missing or at most 0.15), even when an owner anchor keeps
+the final price unchanged. Identity/position changes, removed static quotes and FV moves
 of both 250+ FV and 15%+ require review. Exact unique IDs are preferred;
 same-key comparisons without a unique ID are labeled as such. New entries
 and departures from the roster-hydrated board are listed separately. Flags
@@ -64,7 +66,7 @@ it in the same PR for review. CI uses the UTC date unless the PR changed
 one dated review file, in which case both boards are pinned to that
 review date. The file is a list of objects with an exact `signature` from
 the report and a written `reason` for each sign-off. Sign-offs cannot
-suppress invalid quotes or new duplicate IDs. They approve only the
+suppress invalid quotes, new duplicate IDs, or runtime floor-provenance errors. They approve only the
 exact before/after pair and board, not a player or a broad price change.
 
 External rankings are optional and advisory. Pass a saved, permitted

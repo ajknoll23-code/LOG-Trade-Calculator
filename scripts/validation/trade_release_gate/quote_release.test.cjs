@@ -60,3 +60,16 @@ test('market rejects stale, future, duplicated and wrong-format input and skips 
   assert.equal(sparse.coverage[0].cohorts.WR.compared,false);
   assert.equal(sparse.flags.length,0);
 });
+
+
+test('unobserved runtime production cannot adopt a roster role estimate, even at an unchanged quote or approved anchor',()=>{
+  for(const raw of [null,.15]){
+    const bad=row(1,7000,{runtimeOnly:true,raw,productionMultiplier:1,anchor:7000});
+    const r=diff([bad],[bad],new Set([JSON.stringify(['static','runtime-floor-provenance-mismatch','1',1,1])]));
+    assert.equal(r.status,'REVIEW_REQUIRED');
+    assert(r.trouble.every(t=>t.kind==='runtime-floor-provenance-mismatch'));
+    assert.equal(diff([bad],[{...bad,productionMultiplier:.15}]).status,'PASS');
+  }
+  assert.equal(diff([row(1)],[row(1,1000,{runtimeOnly:true,raw:.16,productionMultiplier:.16})]).status,'PASS');
+  assert.equal(diff([row(1)],[row(1,1000,{runtimeOnly:false,raw:.15,productionMultiplier:.22})]).status,'PASS');
+});
