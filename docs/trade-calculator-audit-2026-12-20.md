@@ -42,3 +42,7 @@ Of 660 matched hydrated quotes, **645 kept the exact same value** across the com
 ## What is still an open model question
 
 A current [FantasyCalc offense comparison](https://fantasycalc.com/trade-value-chart) used the requested 12-team, 2-QB, 0.5 PPR, no-TE-premium format with 337 exact shared ID/position rows. It corroborated that Rudolph's old rank was conspicuous, but remaining rank disagreements are not data bugs by themselves. [Dynasty Dealer's public IDP board](https://www.dynastydealer.com/rankings/idp) is a blended market, not exact LOG IDP scoring. Neither source overwrites the LOG model. Recommendation: keep recording comparable pre-trade quotes and evaluate proposed model changes against later LOG results; keep evidence of a stronger formula separate from these factual fixes.
+
+### Reproducing the audit
+
+The browser quote replay uses the pre-audit revision and the two reviewed quote ledgers. On the deployed app's exact served HTML and roster script, it found 9 changed static prices and 15 changed hydrated prices (645 unchanged), identically in all three hydration orders. Run `node scripts/validation/trade_full_quote_browser.cjs` with Playwright/Chromium and the pre-audit revision available in the checkout.
