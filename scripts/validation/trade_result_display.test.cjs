@@ -106,6 +106,26 @@ test('deployed source gives identical values, meter, and verdict before and afte
       }
     }
   }
-  for (const [a,b] of cases) assert.deepEqual(current(a,b).model,old(a,b).model);
+  for (const [a,b] of cases) {
+    const {sub,threshold,...currentMath}=current(a,b).model;
+    const {sub:oldSub,threshold:oldThreshold,...oldMath}=old(a,b).model;
+    assert.deepEqual(currentMath,oldMath);
+  }
   console.log('Value, meter and verdict parity validated for ' + cases.length + ' trade scenarios');
+});
+
+test('displayed gap respects fair and slight verdict boundaries', () => {
+  const calculate = createFixture(html);
+  for (const [b, verdict, marker] of [[9301,'Fair Trade','just under 7%'],[9300,'Slightly Favors Side A','7%'],[8001,'Slightly Favors Side A','just under 20%'],[8000,'Strongly Favors Side A','20%']]) {
+    const {model}=calculate([10000],[b]);
+    assert.equal(model.verdict,verdict);
+    assert.ok(model.sub.includes(marker),model.sub);
+  }
+});
+
+test('fractional premium never claims an exact consolidation threshold was met', () => {
+  const calculate = createFixture(html);
+  assert.match(calculate([5000],[3817.6875,3586.3125]).model.sub,/0\.44 FV short/);
+  assert.match(calculate([5000],[3817.6875,3586.7625]).model.sub,/clears.*0\.01 FV/);
+  assert.match(calculate([5000],[3817.6875,3586.7525]).model.sub,/clears.*less than 0\.01 FV/);
 });
