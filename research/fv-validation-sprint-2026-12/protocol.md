@@ -75,3 +75,35 @@ persistent major position pairing regression (>=100 comparable pairs),
 and no unexplained quote move above 10% as a deployed-price safety
 tripwire. This check does not override the standing research-only
 approval or prove multi-year pricing validity.
+
+## D. Drafted rookies: exact NFL draft slot versus round buckets
+
+Separate no-history study for incoming RBs and WRs (not fantasy draft-pick
+price). Freeze at NFL draft with position and actual NFL overall pick only;
+never use later NFL coaches, roster membership, rookie redraft results,
+or career summary columns. Score availability-inclusive mapped LOG
+offensive points in first two seasons, 65/35, with absent NFL stats as
+zero only for exact joined identities. Report unmapped drafted players.
+13–18 classes train (outcomes through 2019); classes 2020, 2022, and 2024
+are preselected non-overlapping two-year holdouts.
+
+- Control: by-position, by-NFL-round median of the development outcomes,
+  falling back to the nearest supported round if empty. For a binary
+  useful-start threshold at weighted 100 LOG production points, use the
+  round's training hit frequency with one success/one miss smoothing.
+- Candidate: weighted median of outcomes and weighted hit rates with a
+  Gaussian kernel on log overall pick (bandwidth 0.45), shrink hit rate
+  with the same one success/one miss, and pool adjacent increases to
+  enforce nonincreasing expected outcomes along the draft. Do not tune
+  the kernel or alter evaluation blocks after inspecting results.
+- Advance to quote-shadow review only if point MAE improves at least 5%,
+  rank accuracy increases, hit Brier error does not increase, and
+  at least two of three holdout classes improve. Estimates must be
+  nonnegative, probabilities in [0,1], and both curves monotone. This
+  does not supplant the existing No-History model, which may contain
+  prospect-specific evidence not tested here.
+
+Audit note for B: an unavailable development-only workload band falls
+back to the nearest populated band (lower band breaks ties). A rookie
+has no pre-NFL season in the lookback; the prior season is not counted as
+missed time. These rules do not change cohort years or decision thresholds.
