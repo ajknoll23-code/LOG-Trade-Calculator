@@ -124,3 +124,28 @@ test('exact replay reproduces the browser age guard with a valid post-sync clock
     }
   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 });
+
+test('changes to owner-pinned values, even dormant or one point, require exact review',()=>{
+  const policy=(c,q={})=>Object.assign(boards([row(1)]),{ownerPolicy:{canonical:c,quarterback:q}});
+  const base=policy({dormant:1100},{'backup qb':1250});
+  const next=policy({dormant:1101},{});
+  const r=compare(base,next,[],day,new Set());
+  assert.equal(r.ownerPolicy.before,2);assert.equal(r.ownerPolicy.after,1);
+  assert.equal(r.trouble.length,2);
+  assert(r.trouble.every(f=>f.kind==='owner-price-anchor-change'&&f.board==='owner-policy'));
+  assert.equal(compare(base,next,[],day,new Set(r.trouble.map(f=>f.signature))).status,'PASS');
+  const again=compare(base,policy({dormant:1102},{}),[],day,new Set(r.trouble.map(f=>f.signature)));
+  assert.equal(again.status,'REVIEW_REQUIRED');
+  assert(again.trouble.some(f=>f.key==='dormant'));
+});
+test('false, negative, and unapplied owner pins fail closed',()=>{
+  const a=Object.assign(boards([row(1)]),{ownerPolicy:{canonical:{},quarterback:{}}});
+  for(const value of [null,false,-1]){
+    const b=Object.assign(boards([row(1)]),{ownerPolicy:{canonical:{dormant:value},quarterback:{}}});
+    assert(compare(a,b,[],day,new Set()).trouble.some(f=>f.kind==='invalid-owner-price-anchor'));
+  }
+  const current=[row(1,1100,{anchor:1101})];
+  assert(diff(current,current).trouble.every(f=>f.kind==='owner-price-anchor-not-applied'));
+  assert.equal(diff(current,current).status,'REVIEW_REQUIRED');
+  assert.equal(diff([row(1,1101,{anchor:1101})],[row(1,1101,{anchor:1101})]).status,'PASS');
+});
