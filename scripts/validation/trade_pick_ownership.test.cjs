@@ -16,7 +16,7 @@ function checkOwnership(html, verify){
   ].join('\n');
   const factory = new Function('TRADED_PICKS','LEAGUE_ROSTERS','state','document','PICK_ROUNDS','PICK_SEASONS','pickValue','pickSlotForSeason','console','DRAFT_PICKS_SYNC_URL',input+'\n'+
     "let network; let count=0;const DRAFT_SLOT_FINAL_REGULAR_SEASON='2027';function render(){count++;}function uid(){return 'id'+count;}function fetch(){return network();}"+
-    "function savedTradePlayerQuoteIsStale(){return false;}function tradeQuoteProductionEvidenceHTMLV1(){return '';}"+
+    "function savedTradePlayerQuoteIsStale(){return false;}function tradeQuoteProductionEvidenceHTMLV1(){return '';}function tradeAvailabilityContextHTML(){return '';}"+
     "return {set:fn=>network=fn, sync:syncDraftPicksFromGitHub, notice:draftPickOwnershipNotice, fresh:draftPickOwnershipVerified, "+
     "expire:()=>{DRAFT_PICKS_LAST_SYNCED-=49*3600;}, add:addExactPickAsset, hypothetical:addPickAsset, "+
     "form:exactPickFormHTML,row:assetRowHTML,league:LEAGUE_ROSTERS,rows:TRADED_PICKS,state};");
