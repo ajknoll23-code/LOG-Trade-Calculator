@@ -92,3 +92,6 @@ paid projections, or source data are uploaded by CI. The one-off offense
 audit used [FantasyCalc](https://fantasycalc.com/trade-value-chart);
 [Dynasty Dealer lists IDP rankings](https://www.dynastydealer.com/rankings/idp),
 but its scoring presets are not automatically treated as a LOG match.
+
+
+The quote-release report now also lists **birthday-input review leads** from the dated player cache. It requires one exact Sleeper ID on the hydrated board, normalized name agreement, an eligible position, and a real DOB. The comparison is as of the review day in UTC. This does not block releases, set an age, refresh a source, or recalculate prices.

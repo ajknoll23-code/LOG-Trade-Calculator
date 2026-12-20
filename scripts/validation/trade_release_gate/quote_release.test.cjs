@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const {compare,marketAudit} = require('./check_quote_release.cjs');
+const {compare,marketAudit,birthdayInputAudit} = require('./check_quote_release.cjs');
 const day = '2026-12-19';
 const row = (i,fv=1000,add={})=>({id:String(i),key:'test '+i,pos:'WR',fv,age:26,role:'Starter',...add});
 const boards = rows => ({static:rows,'league-first':rows});
@@ -72,4 +72,19 @@ test('unobserved runtime production cannot adopt a roster role estimate, even at
   }
   assert.equal(diff([row(1)],[row(1,1000,{runtimeOnly:true,raw:.16,productionMultiplier:.16})]).status,'PASS');
   assert.equal(diff([row(1)],[row(1,1000,{runtimeOnly:false,raw:.15,productionMultiplier:.22})]).status,'PASS');
+});
+
+
+test('birthday audit is advisory and requires exact unique ID, normalized name, eligibility, and a valid relevant DOB',()=>{
+  const r={id:'1',key:'kevin example',pos:'DL',age:22};
+  const source={full_name:'Kevin Example Jr.',position:'LB',fantasy_positions:['DL','LB'],birth_date:'2003-12-12'};
+  const cache={_fetched_at:Date.parse('2026-12-18T01:00:00Z')/1000,players:{'1':source}};
+  const h=birthdayInputAudit([r],cache,'2026-12-20');
+  assert.equal(h.checked,1);assert.equal(h.flags[0].published,22);assert.equal(h.flags[0].verified,23);
+  assert.equal(birthdayInputAudit([{...r,age:23}],cache,'2026-12-20').flags.length,0);
+  assert.equal(birthdayInputAudit([r,r],cache,'2026-12-20').checked,0);
+  assert.equal(birthdayInputAudit([r],cache,'2026-12-17').status,'no-dated-catalog');
+  assert.equal(birthdayInputAudit([r],{...cache,players:{'1':{...source,full_name:'Another Player'}}},'2026-12-20').checked,0);
+  assert.equal(birthdayInputAudit([{...r,pos:'WR'}],cache,'2026-12-20').checked,0);
+  assert.equal(birthdayInputAudit([r],{...cache,players:{'1':{...source,birth_date:'2003-02-30'}}},'2026-12-20').checked,0);
 });

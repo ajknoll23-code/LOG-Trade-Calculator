@@ -37,7 +37,8 @@ for(const [name,b] of Object.entries(r.boards)){
   lines.push(`| ${name} | ${b.baseline} | ${b.candidate} | ${b.changed} | ${b.flags.length} |`);
 }
 lines.push('',r.trouble.length+' unresolved blockers; '+r.warnings.length+' roster/coverage notices.',
-  'External benchmarks: '+r.market.status+'.');
+  'External benchmarks: '+r.market.status+'.',
+  'Birthday inputs: '+(r.ageInput?.checked??0)+' exact matches checked; '+(r.ageInput?.flags?.length??0)+' review leads (advisory only).');
 for(const flag of r.trouble) console.log(JSON.stringify(flag));
 if(process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');
 console.log(lines.join('\n'));
