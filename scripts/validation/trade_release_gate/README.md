@@ -45,10 +45,17 @@ in for branch protection.
 base=$(mktemp -d)
 git archive BASE_SHA index.html data/league_rosters.json data/my_roster.json | tar -x -C "$base"
 node scripts/validation/trade_release_gate/check_quote_release.cjs \
-  --base "$base" --candidate . --as-of 2026-12-19 --out /tmp/quote-review.json
+  --base "$base" --candidate . --as-of 2026-12-20 \
+  --at 2026-12-20T21:35:00Z --out /tmp/quote-review.json
 ```
 
-Use the same explicit UTC day on both boards. The report covers the full
+Use the same explicit UTC timestamp on both boards for market reviews and
+current quotes, after both committed roster receipts. The report records
+that instant. The exact-time path refuses future roster receipts and omits
+a future birthday cache. Date-only calls preserve the older midnight replay
+for drafted release exceptions; they are not a substitute for a current
+quote comparison. A same-day roster captured after midnight can otherwise
+bypass the browser's verified-birthday guard in a replay. The report covers the full
 static database and the roster hydrations in both orders; it does not
 call real-time feeds. Nonpositive or invalid quotes and new duplicate IDs
 fail closed. The gate also rejects role-based promotions of runtime-only
@@ -62,7 +69,7 @@ These thresholds are release tripwires, not evidence of predictive quality.
 
 For intentional changes, save a dated review file at
 `scripts/validation/trade_release_gate/reviews/YYYY-MM-DD.json` and include
-it in the same PR for review. CI uses the UTC date unless the PR changed
+it in the same PR for review. CI uses its UTC run timestamp unless the PR changed
 one dated review file, in which case both boards are pinned to that
 review date. The file is a list of objects with an exact `signature` from
 the report and a written `reason` for each sign-off. Sign-offs cannot

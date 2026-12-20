@@ -20,8 +20,19 @@ const isoDay = v => {
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const trip = (old, now) => Math.abs(now - old) >= Math.max(250, .15 * old);
 
-function replay(root, day) {
-  const date = isoDay(day);
+function quoteAuditClock(day, at) {
+  const midnight = isoDay(day);
+  if (at == null) return midnight; // reproduce legacy date-pinned release receipts
+  assert.match(at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/, 'Strict UTC audit timestamp required');
+  const ms = new Date(at);
+  const canonical = at.length === 20 ? at.replace('Z', '.000Z') : at;
+  assert.ok(Number.isFinite(ms.getTime()) && ms.toISOString() === canonical && at.slice(0,10) === day,
+    'Audit timestamp must be real and belong to the UTC audit day');
+  return ms;
+}
+
+function replay(root, day, at=null) {
+  const date = quoteAuditClock(day, at);
   class FrozenDate extends Date {
     constructor(...args) { super(...(args.length ? args : [date.getTime()])); }
     static now() { return date.getTime(); }
@@ -35,6 +46,12 @@ function replay(root, day) {
   const league = read(path.join(root,'data/league_rosters.json'));
   const mine = read(path.join(root,'data/my_roster.json'));
   assert.equal(league.rosters.length, 12, 'Incomplete league receipt');
+  if (at != null) {
+    for (const [name, receipt] of [['league', league], ['personal', mine]]) {
+      assert.ok(Number.isFinite(receipt.synced_at) && receipt.synced_at > 0 &&
+        receipt.synced_at * 1000 <= date.getTime(), 'Invalid or future '+name+' roster receipt at audit timestamp');
+    }
+  }
   const boards = {};
   for (const [name, order] of [['static',''],['league','L'],['personal-first','ML'],['league-first','LM']]) {
     const store = new Map();
@@ -131,9 +148,9 @@ function marketAudit(rows, snapshots, day) {
 const ageAuditName=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
   .replace(/\b(?:jr|sr|ii|iii|iv)\b/g,'').replace(/[^a-z0-9]/g,'');
 const ageAuditGroup=pos=>({DE:'DL',DT:'DL',NT:'DL',EDGE:'DL',ILB:'LB',MLB:'LB',OLB:'LB',CB:'DB',FS:'DB',SS:'DB',S:'DB'}[pos]||pos);
-function birthdayInputAudit(rows, cache, day){
+function birthdayInputAudit(rows, cache, day, at=null){
   const ageDate=isoDay(day),captured=cache?._fetched_at;
-  if(!Number.isFinite(captured)||captured<=0||captured*1000>=ageDate.getTime()+DAY||
+  if(!Number.isFinite(captured)||captured<=0||(at == null ? captured*1000>=ageDate.getTime()+DAY : captured*1000>quoteAuditClock(day,at).getTime())||
       !cache.players||typeof cache.players!=='object'||Array.isArray(cache.players))return {status:'no-dated-catalog',checked:0,flags:[]};
   const counts=new Map();
   for(const r of rows)if(idValid(r.id))counts.set(r.id,(counts.get(r.id)||0)+1);
@@ -236,7 +253,7 @@ function compare(before,after,snapshots,day,allowed) {
 }
 
 function main(argv) {
-  const paths = {market:[]}, known = new Set(['base','candidate','as-of','review','out','market']);
+  const paths = {market:[]}, known = new Set(['base','candidate','as-of','at','review','out','market']);
   for(let i=0;i<argv.length;i+=2){
     const key=argv[i].slice(2), value=argv[i+1];
     assert.ok(known.has(key) && value && !value.startsWith('--'), 'Unknown or missing argument: '+argv[i]);
@@ -252,10 +269,11 @@ function main(argv) {
       allowed.add(row.signature);
     }
   }
-  const candidate=replay(paths.candidate,paths['as-of']);
-  const report = compare(replay(paths.base,paths['as-of']),candidate,paths.market.map(read),paths['as-of'],allowed);
+  const candidate=replay(paths.candidate,paths['as-of'],paths.at);
+  const report = compare(replay(paths.base,paths['as-of'],paths.at),candidate,paths.market.map(read),paths['as-of'],allowed);
+  report.replayAt=quoteAuditClock(paths['as-of'], paths.at).toISOString();
   const catalog=path.join(paths.candidate,'data/players_cache.json');
-  report.ageInput=birthdayInputAudit(candidate['league-first'],fs.existsSync(catalog)?read(catalog):null,paths['as-of']);
+  report.ageInput=birthdayInputAudit(candidate['league-first'],fs.existsSync(catalog)?read(catalog):null,paths['as-of'],paths.at);
   report.warnings.push(...report.ageInput.flags);
   const json=JSON.stringify(report,null,2)+'\n';
   if(paths.out) fs.writeFileSync(paths.out,json);
@@ -263,4 +281,4 @@ function main(argv) {
   if(report.trouble.length) process.exitCode=1;
 }
 if(require.main===module) main(process.argv.slice(2));
-module.exports={replay,compare,marketAudit,rank,birthdayInputAudit};
+module.exports={replay,compare,marketAudit,rank,birthdayInputAudit,quoteAuditClock};

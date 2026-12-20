@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const {compare,marketAudit,birthdayInputAudit} = require('./check_quote_release.cjs');
+const {compare,marketAudit,birthdayInputAudit,quoteAuditClock,replay} = require('./check_quote_release.cjs');
 const day = '2026-12-19';
 const row = (i,fv=1000,add={})=>({id:String(i),key:'test '+i,pos:'WR',fv,age:26,role:'Starter',...add});
 const boards = rows => ({static:rows,'league-first':rows});
@@ -87,4 +87,40 @@ test('birthday audit is advisory and requires exact unique ID, normalized name, 
   assert.equal(birthdayInputAudit([r],{...cache,players:{'1':{...source,full_name:'Another Player'}}},'2026-12-20').checked,0);
   assert.equal(birthdayInputAudit([{...r,pos:'WR'}],cache,'2026-12-20').checked,0);
   assert.equal(birthdayInputAudit([r],{...cache,players:{'1':{...source,birth_date:'2003-02-30'}}},'2026-12-20').checked,0);
+});
+
+test('exact UTC quote capture is strict; date-only drafts remain reproducible',()=>{
+  const day='2026-12-20';
+  assert.equal(quoteAuditClock(day).toISOString(),'2026-12-20T00:00:00.000Z');
+  assert.equal(quoteAuditClock(day,'2026-12-20T21:35:00Z').toISOString(),'2026-12-20T21:35:00.000Z');
+  for(const invalid of ['2026-12-21T00:00:00Z','2026-12-20T24:00:00Z','2026-12-20T12:00:00','2026-12-20T21:35:00+00:00'])
+    assert.throws(()=>quoteAuditClock(day,invalid));
+  const p={full_name:'Eli Example',position:'WR',birth_date:'2000-12-20'};
+  const row={id:'1',key:'eli example',pos:'WR',age:25};
+  const cache={_fetched_at:Date.parse('2026-12-20T17:00:00Z')/1000,players:{'1':p}};
+  assert.equal(birthdayInputAudit([row],cache,day,'2026-12-20T16:59:59Z').status,'no-dated-catalog');
+  assert.equal(birthdayInputAudit([row],cache,day,'2026-12-20T17:00:00Z').flags[0].verified,26);
+});
+test('exact replay reproduces the browser age guard with a valid post-sync clock',()=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+  const root=path.resolve(__dirname,'../../..'), tmp=fs.mkdtempSync(path.join(os.tmpdir(),'log-quote-clock-'));
+  try {
+    fs.mkdirSync(path.join(tmp,'data'));fs.copyFileSync(path.join(root,'index.html'),path.join(tmp,'index.html'));
+    const league=JSON.parse(fs.readFileSync(path.join(root,'data/league_rosters.json'),'utf8'));
+    const mine={roster_id:1,starters:[],bench:[],taxi:[],reserve_ir:[]};
+    const day='2026-12-20', at=day+'T21:35:00Z';
+    for(const roster of league.rosters)for(const key of ['starters','bench','taxi','reserve_ir']) roster[key]=roster[key].filter(p=>String(p.player_id)!=='3321');
+    league.rosters[0].bench.push({player_id:'3321', name:'Tyreek Hill',position:'WR',fantasy_positions:['WR'],age:31,birth_date:'1994-03-01'});
+    league.synced_at=mine.synced_at=Date.parse(day+'T17:34:53Z')/1000;
+    fs.writeFileSync(path.join(tmp,'data/league_rosters.json'),JSON.stringify(league));
+    fs.writeFileSync(path.join(tmp,'data/my_roster.json'),JSON.stringify(mine));
+    assert.throws(()=>replay(tmp,day,day+'T17:34:52Z'),/future league/);
+    const quote=(doc,board)=>doc[board].find(p=>p.id==='3321');
+    const legacy=replay(tmp,day), timed=replay(tmp,day,at);
+    assert.equal(quote(legacy,'league-first').age,31);
+    for(const board of ['league','league-first','personal-first']){
+      assert.equal(quote(timed,board).age,32);
+      assert.equal(quote(timed,board).fv,quote(timed,'static').fv);
+    }
+  } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 });
