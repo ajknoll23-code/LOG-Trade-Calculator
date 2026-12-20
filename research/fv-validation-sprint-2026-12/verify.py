@@ -77,6 +77,12 @@ def replay(receipts):
         replay('idp_robustness.py','idp-robustness-results.json',flags+['--primary-results',HERE/'idp-splash-results.json'])
         replay('idp_tail_check.py','idp-tail-results.json',['--snap',receipts,'--annual',receipts,'--raw',receipts,
             '--cache',cache,'--results',HERE/'idp-splash-results.json'])
+        replay('idp_rank_check.py','idp-rank-results.json',['--snap',receipts,'--annual',receipts,'--raw',receipts,
+            '--cache',cache,'--results',HERE/'idp-splash-results.json'])
+        replay('idp_role_check.py','idp-role-results.json',['--snap',receipts,'--annual',receipts,'--raw',receipts,
+            '--cache',cache,'--results',HERE/'idp-splash-results.json'])
+        replay('idp_pure_prior_check.py','idp-pure-prior-results.json',['--snap',receipts,'--annual',receipts,'--raw',receipts,
+            '--cache',cache,'--results',HERE/'idp-splash-results.json'])
         freeze=json.loads((HERE/'idp-forward-freeze.json').read_text())
         replay('freeze_idp.py','idp-forward-freeze.json',['--snap-data',receipts,'--raw-data',receipts,
                '--cache',cache,'--study',HERE/'idp-splash-results.json','--capture',freeze['as_of_utc']])

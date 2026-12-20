@@ -12,6 +12,8 @@ from rookie import monotonize
 from workload import trend,with_slope
 from trade_coverage import shape
 from market_signal import confidence
+from datetime import datetime,UTC
+from score_forward_idp import eligible_schedule,evaluate
 
 HERE=Path(__file__).resolve().parent
 def read(name):
@@ -120,6 +122,41 @@ class EvidenceAndSafety(unittest.TestCase):
         self.assertIsNone(confidence(old,robust))
         self.assertIsNone(confidence(new,sample))
         self.assertFalse(read('market-results.json')['passed'])
+
+    def test_forward_receipt_excludes_already_started_weeks(self):
+        fixture=read('idp-forward-freeze.json')
+        self.assertEqual(fixture['weeks_in_features'],list(range(1,15)))
+        self.assertEqual(fixture['first_eligible_followup_weeks'],[16,17])
+        self.assertEqual(fixture['coverage_by_pos'],{'DB':197,'LB':142})
+        self.assertFalse(fixture['new_prices_or_game_scoring_changed'])
+        capture=datetime(2026,12,20,3,tzinfo=UTC)
+        games=[dict(season='2026',game_type='REG',week=str(w),game_id=f'{w}-{i}',
+                    gameday='2026-12-24' if w==16 else '2026-12-31',gametime='20:15',result='1')
+               for w in (16,17) for i in range(16)]
+        self.assertEqual(len(eligible_schedule(games,[16,17],capture)),32)
+        with self.assertRaises(ValueError):
+            eligible_schedule(games,[15,16],capture)
+        with self.assertRaises(ValueError):
+            eligible_schedule(games[:-1],[16,17],capture)
+        with self.assertRaises(ValueError):
+            eligible_schedule(games,[16,17],datetime(2027,1,2,tzinfo=UTC))
+        games[0]['result']=''
+        with self.assertRaises(ValueError):
+            eligible_schedule(games,[16,17],capture)
+
+    def test_forward_missing_snap_sample_is_not_a_zero_score(self):
+        projections=[dict(gsis_id='a',position='DB',raw_selected_log_points_per_100=10,
+                     smoothed_selected_log_points_per_100=9,raw_full_log_points_per_100=12,
+                     smoothed_full_log_points_per_100=11),
+                     dict(gsis_id='b',position='DB',raw_selected_log_points_per_100=10,
+                          smoothed_selected_log_points_per_100=9,raw_full_log_points_per_100=12,
+                          smoothed_full_log_points_per_100=11)]
+        measured={'a':dict(snaps=100,tackles=5,splash=4,full_points=11),
+                  'b':dict(snaps=4,tackles=0,splash=0,full_points=0)}
+        r=evaluate(projections,measured)['DB']
+        self.assertEqual((r['frozen'],r['rated'],r['unrated']),(2,1,1))
+        self.assertEqual(r['mapped_rate_mae_per_100'],{'raw':1,'smoothed':0})
+        self.assertEqual(r['full_log_rate_mae_per_100'],{'raw':1,'smoothed':0})
 
     def test_idp_rate_gate_not_misdescribed_as_all_positions(self):
         r=read('idp-splash-results.json')

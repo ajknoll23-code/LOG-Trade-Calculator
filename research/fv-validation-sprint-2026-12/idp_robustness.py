@@ -15,7 +15,10 @@ def aggregate_weekly(folder,weeks):
     out={}
     for w in weeks:
         seen=set()
-        for r in read(folder/f'defense-w{w}.json'):
+        receipt=read(folder/f'defense-w{w}.json')
+        if not isinstance(receipt,list) or len(receipt)<1000:
+            raise ValueError(f'Week {w} Sleeper raw-stat receipt looks incomplete')
+        for r in receipt:
             sid=str(r['player_id'])
             assert sid not in seen and int(r['week'])==w and int(r['season'])==2026 and r['season_type']=='regular'
             seen.add(sid)

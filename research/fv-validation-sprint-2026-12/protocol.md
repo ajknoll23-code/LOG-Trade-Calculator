@@ -287,3 +287,30 @@ A player without enough previous data is labeled separately. Check
 whether shrinking a persistent playmaker is materially more harmful
 than shrinking a one-period spike. This is a subgroup safety diagnostic
 with small samples, not an exception to the model selected in L.
+
+Diagnostic L4, ranking rather than average error: on L's existing
+historical rated rows (same >=200 future snaps and same fixed k),
+compare within-position Spearman and top-quartile precision. The
+forecast teams are allowed identical alert counts every time. Show
+both disjoint holdouts separately; no threshold or model parameter
+is estimated from this diagnostic. A rate-MAE win does not
+automatically imply better prospect ordering.
+
+Diagnostic L5: hold the 800 pseudo-snaps fixed and ask whether a
+nominal role-specific prior adds anything beyond the broad position
+prior. Evaluate PFR-listed CB vs safety and DL edge vs interior,
+using the group covering >=80% of the player's anchor-season
+defensive snaps; ambiguous positions use the broad prior. No LB
+subgroup inference, since historical PFR linebackers are mostly
+labeled only as LB. Train each subtype rate using the same 2017–19
+rows, at least 20 observations and 30,000 cumulative snaps, with
+15,000 pseudo-snaps at the broad position rate. Test the same
+holdouts as L solely as a sensitivity check; no winner selection,
+no inferred alignment, and no price changes.
+
+Diagnostic L6: compare the selected 800 pseudo-snap candidate to an
+additional no-player-splash baseline (100% position-average future
+splash rate, tackles still fixed). Do not search more k values or
+replace the registered variant after observing holdout data. Report
+whether 800 is uniquely supported across historical and 2026 diagnostic
+windows or whether only the general damping direction is supported.

@@ -51,6 +51,7 @@ def annual(snaps,raw,y,pfr,names,direct,weights,weeks=None):
         seen=set()
         n=defaultdict(int)
         labels=defaultdict(set)
+        role_mass=defaultdict(Counter)
         unmapped=0
         for r in csv.DictReader(f):
             if r['game_type']!='REG' or not r['defense_snaps'] or int(r['defense_snaps'])<=0:
@@ -67,8 +68,13 @@ def annual(snaps,raw,y,pfr,names,direct,weights,weeks=None):
                 continue
             pid=next(iter(ids))
             n[pid]+=int(r['defense_snaps'])
-            if r['position'] in POS:
-                labels[pid].add(POS[r['position']])
+            tag=r['position']
+            if tag in POS:
+                labels[pid].add(POS[tag])
+                role={'CB':'corner','S':'safety','FS':'safety','SS':'safety','SAF':'safety',
+                      'DE':'edge','EDGE':'edge','DT':'interior','NT':'interior'}.get(tag)
+                if role:
+                    role_mass[pid][role]+=int(r['defense_snaps'])
     based=defaultdict(list)
     for r in (read(raw) if isinstance(raw,Path) else raw):
         assert int(r['season'])==y and r['season_type']=='regular'
@@ -89,7 +95,7 @@ def annual(snaps,raw,y,pfr,names,direct,weights,weeks=None):
         tackle=sum(st.get(k,0)*weights[k] for k in TKL)
         splash=sum(st.get(k,0)*weights[k] for k in SPLASH)
         joined[pid]=dict(snaps=n[pid],labels=labels[pid],tackles=tackle,splash=splash,
-            full_points=sum(st.get(k,0)*v for k,v in weights.items()))
+            full_points=sum(st.get(k,0)*v for k,v in weights.items()),role_snaps=dict(role_mass[pid]))
     return dict(joined=joined,defensive_snaps=n,
                 audit={'unique_snap_ids':len(n),'joined_ids':len(joined),'unmapped_snap_games':unmapped,
                        'positive_200_snap_ids':sum(k>=200 for k in n.values()),
@@ -131,7 +137,7 @@ def cohorts(seasons):
                     break
                 else:future.append((0.,0.))
             if len(future)!=2:continue
-            yield dict(year=y,id=pid,pos=next(iter(a['labels'])),snaps=n,tackles=a['tackles'],splash=a['splash'],
+            yield dict(year=y,id=pid,pos=next(iter(a['labels'])),snaps=n,tackles=a['tackles'],splash=a['splash'],role_snaps=a['role_snaps'],
                 future_snaps=.65*future[0][0]+.35*future[1][0],future_points=.65*future[0][1]+.35*future[1][1])
 
 def rate(r,prior,k):
