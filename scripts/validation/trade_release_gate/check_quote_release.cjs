@@ -157,6 +157,16 @@ function compare(before,after,snapshots,day,allowed) {
         trouble.push(flag); flags.push(flag);
         continue;
       }
+      // This is a provenance requirement, not a price target. A runtime
+      // floor quote may still have a separately documented owner anchor;
+      // the underlying production multiplier must not inherit a role guess.
+      if(now.runtimeOnly===true &&
+          (now.raw===null || Number.isFinite(now.raw) && now.raw<=.15) &&
+          now.productionMultiplier!==.15){
+        const flag={board,kind:'runtime-floor-provenance-mismatch',key:now.key,id:now.id,
+          before:sameName?.productionMultiplier??null,after:now.productionMultiplier,raw:now.raw};
+        trouble.push(flag);flags.push(flag);
+      }
       if(idValid(now.id) && candidateIds.get(now.id)>1 && (candidateIds.get(now.id)>priorCounts.get(now.id) || !priorCounts.has(now.id))){
         const flag = {board,kind:'new-id-collision',key:now.key,id:now.id,before:priorCounts.get(now.id)??0,after:candidateIds.get(now.id)};
         trouble.push(flag); flags.push(flag);
