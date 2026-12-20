@@ -2724,6 +2724,7 @@ html[data-trade-desk-tab='comps'] .td-reorg-global-context{display:none!importan
   }
 }
 /* Keep both value bases readable in the same narrow result card. */
+#refreshSavedPlayerQuotes[hidden], #savedQuoteActionStatus[hidden]{display:none!important;}
 .trade-result-basis{
   color:var(--text-muted);
   font-family:'IBM Plex Mono',monospace;
@@ -2860,6 +2861,8 @@ html[data-trade-desk-tab='comps'] .td-reorg-global-context{display:none!importan
     <div class="meter-sub" id="verdictSub">&nbsp;</div>
     <div class="meter-sub" id="provisionalFvNote" role="status" hidden style="display:none!important"></div>
     <p class="trade-result-basis" style="color:var(--amber);" id="savedPlayerQuoteNotice" role="status" hidden></p>
+    <button type="button" id="refreshSavedPlayerQuotes" class="tab-btn" hidden>Refresh saved player values</button>
+    <p class="trade-result-basis" id="savedQuoteActionStatus" role="status" tabindex="-1" hidden></p>
     <div class="package-threshold-line" id="verdictThreshold"></div>
     <section class="trade-result-adjusted" id="tradeResultAdjusted" aria-labelledby="tradeResultAdjustedHeading" hidden>
       <div class="trade-result-basis" id="tradeResultAdjustedHeading">After Package Adjustment · used for verdict</div>
@@ -11568,17 +11571,56 @@ const VALUE_UNCERTAINTY_URL =
 
 let VALUE_UNCERTAINTY = null;
 
+function tradeCurrentQuoteId(key,pos){
+  const row=PLAYER_DB[key];
+  if(!row || row.pos!==pos) return null;
+  const explicit=String(row.fv_age_sleeper_id||'');
+  const inferred=tradeQuoteStaticProofId(key,pos);
+  if(explicit && (!/^[1-9]\d{0,11}$/.test(explicit) || (inferred&&explicit!==inferred))) return null;
+  return explicit || inferred || null;
+}
+function savedCanonicalQuoteKey(asset){
+  const nameKey=normalizeName(asset?.name||'');
+  return tradeVerifiedRosterShadowAlias(nameKey)||nameKey;
+}
+
 /* A basket keeps its original quote and verdict while independent feeds load.
    Optional evidence must not describe a superseded canonical quote as current. */
 function savedTradePlayerQuoteIsStale(asset){
   if(asset?.type !== 'player' || asset.quoteKind !== 'canonical') return false;
-  const nameKey = normalizeName(asset.name || '');
-  const key = tradeVerifiedRosterShadowAlias(nameKey) || nameKey;
-  const info = Object.prototype.hasOwnProperty.call(PLAYER_DB,key) ? PLAYER_DB[key] : null;
-  if(!info || asset.pos !== info.pos) return true;
-  if(asset.quoteSleeperId && info.fv_age_sleeper_id &&
-      String(asset.quoteSleeperId) !== String(info.fv_age_sleeper_id)) return true;
-  return playerValueByKey(key) !== asset.value;
+  const key=savedCanonicalQuoteKey(asset);
+  const info=Object.prototype.hasOwnProperty.call(PLAYER_DB,key)?PLAYER_DB[key]:null;
+  if(!info || asset.pos!==info.pos) return true;
+  if(asset.quoteSleeperId && String(asset.quoteSleeperId)!==tradeCurrentQuoteId(key,asset.pos)) return true;
+  return playerValueByKey(key)!==asset.value;
+}
+
+function refreshableSavedTradePlayer(asset){
+  if(!savedTradePlayerQuoteIsStale(asset) || !/^[1-9]\d{0,11}$/.test(String(asset.quoteSleeperId||''))) return null;
+  const key=savedCanonicalQuoteKey(asset),row=PLAYER_DB[key];
+  if(String(asset.quoteSleeperId)!==tradeCurrentQuoteId(key,asset.pos) || !row || row.pos!==asset.pos) return null;
+  const value=playerValueByKey(key);
+  if(!Number.isSafeInteger(value)||value<=0||value===asset.value) return null;
+  return {...asset,value,age:row.age,role:row.role,injury:row.injury,
+    dataDriven:Object.hasOwn(PROD_MULT,key),provisionalRosterFV:Boolean(row.provisionalRosterFV),quoteDisplayAge:displayPlayerAge(row.pos,row.age,asset.name)};
+}
+
+function refreshSavedTradePlayerQuotes(){
+  let updated=0;
+  for(const side of ['A','B'])state[side]=state[side].map(asset=>{
+    const next=refreshableSavedTradePlayer(asset);
+    if(!next)return asset;
+    updated++;
+    return next;
+  });
+  render();
+  const status=document.getElementById('savedQuoteActionStatus');
+  if(status){
+    status.hidden=false;
+    status.textContent=updated?`Updated ${updated} saved player ${updated===1?'value':'values'} using current verified quotes.`:'No saved player values could be safely updated.';
+    status.focus?.({preventScroll:true});
+  }
+  return updated;
 }
 
 function tradePlayerQuoteEvidenceAllowed(asset){
@@ -11609,10 +11651,11 @@ function tradeQuoteEvidenceIdentityMatches(key,row,asset=null,requireId=false){
   const canonical=PLAYER_DB[key];
   const expected=asset?.pos || canonical.pos;
   if(!expected || canonical.pos!==expected || row.pos!==expected)return false;
-  if(requireId){
-    const expectedId=canonical.fv_age_sleeper_id || tradeQuoteStaticProofId(key,expected);
+  // Newer artifacts may include their own exact ID. Never ignore a contradiction.
+  if(requireId || row.sleeper_id!=null || asset?.quoteSleeperId){
+    const expectedId=tradeCurrentQuoteId(key,expected);
     if(!expectedId || (asset?.quoteSleeperId && String(asset.quoteSleeperId)!==String(expectedId)) ||
-        !row.sleeper_id || String(row.sleeper_id)!==String(expectedId))return false;
+        (requireId&&!row.sleeper_id) || (row.sleeper_id!=null&&String(row.sleeper_id)!==String(expectedId)))return false;
   }
   return true;
 }
@@ -12189,6 +12232,7 @@ function marketValueHTML(name, fundamentalValue, asset=null){
 
 function packageMarketValueSummary(outgoing, incoming){
   const all = [...outgoing, ...incoming];
+  if(all.some(a=>a.type==='pick'))return {status:'not-applicable', total:all.length, rated:0};
 
   if(MARKET_VALUE_STATUS === 'loading'){
     return {status:'loading', total:all.length, rated:0};
@@ -12240,6 +12284,7 @@ function packageMarketValueSummary(outgoing, incoming){
 
 function marketPackageLineHTML(summary){
   if(!summary) return '';
+  if(summary.status==='not-applicable')return '<div class="trade-result-basis">Market Value: no package total when draft picks are included.</div>';
 
   if(summary.status === 'loading'){
     return `<div style="font-family:'IBM Plex Mono',monospace;font-size:13px;margin-bottom:4px;">
@@ -12366,7 +12411,7 @@ function addPlayerAsset(side, name, pos, age, role, explicitWhatIf = false, sugg
   state[side].push({ id:uid(), type:'player', name, pos, age, role, value:val, dataDriven, injury,
     quoteKind:canonicalQuote ? 'canonical' : 'what-if',
     provisionalRosterFV:Boolean(canonicalQuote && row.provisionalRosterFV),
-    quoteSleeperId:canonicalQuote ? (row.fv_age_sleeper_id || null) : null,
+    quoteSleeperId:canonicalQuote ? tradeCurrentQuoteId(key,pos) : null,
     quoteDisplayAge:explicitWhatIf ? String(age) : displayPlayerAge(pos, age, name),
   });
   finishTradeAssetAdd(side,suggestionHadFocus);
@@ -15071,8 +15116,11 @@ function render(){
   if(savedQuoteNotice){
     const count = [...state.A,...state.B].filter(savedTradePlayerQuoteIsStale).length;
     savedQuoteNotice.hidden = count === 0;
+    const refreshable=count?[...state.A,...state.B].filter(refreshableSavedTradePlayer).length:0;
+    const refreshButton=document.getElementById('refreshSavedPlayerQuotes');
+    if(refreshButton)refreshButton.hidden=!refreshable;
     savedQuoteNotice.textContent = count
-      ? `Using saved FV for ${count} player${count === 1 ? '' : 's'}. Remove and re-add to use updated roster inputs.`
+      ? `Using saved FV for ${count} player${count===1?'':'s'}. ${refreshable===count?'Refresh to use their current verified quotes.':refreshable?'Remove and re-add the remaining players to confirm identity.':'Remove and re-add to use updated roster inputs.'}`
       : '';
   }
 
@@ -15171,10 +15219,10 @@ function render(){
 function logLineupImpactSync(){
   if(typeof window==='undefined' || typeof window.logLineupImpactUpdate!=='function') return;
   const pack=side=>state[side].filter(a=>a.type==='player').map(a=>{
-    const key=normalizeName(a.name || '');
+    const key=savedCanonicalQuoteKey(a);
     const row=Object.hasOwn(PLAYER_DB,key) ? PLAYER_DB[key] : null;
     const id=a.quoteKind==='canonical' && a.quoteSleeperId &&
-      row?.pos===a.pos && String(row.fv_age_sleeper_id)===String(a.quoteSleeperId)
+      row?.pos===a.pos && String(tradeCurrentQuoteId(key,a.pos))===String(a.quoteSleeperId)
       ? String(a.quoteSleeperId) : null;
     return {id,name:a.name};
   });
@@ -15786,6 +15834,7 @@ function clearCalculator(){
   render('both');
 }
 document.getElementById('resetBtn').addEventListener('click', clearCalculator);
+document.getElementById('refreshSavedPlayerQuotes')?.addEventListener('click',refreshSavedTradePlayerQuotes);
 
 render();
 renderIntegritySummary();

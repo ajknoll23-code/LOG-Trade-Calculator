@@ -105,6 +105,21 @@ async function checkViewport(browser, width) {
       }
     }
 
+    const baselineValues=await page.evaluate(()=>{
+      const key='kevin winston',now=playerValueByKey(key),p=PLAYER_DB[key];
+      state.A=[{id:'current-able',type:'player',name:'Kevin Winston',pos:p.pos,age:p.age,role:p.role,quoteKind:'canonical',quoteSleeperId:'12588',value:now+300},
+               {id:'what-if',type:'player',name:'Test What If',pos:'WR',age:22,role:'Starter',quoteKind:'what-if',value:110}];
+      state.B=[{id:'draft-pick',type:'pick',name:'Hypothetical 2027 2nd',value:250}];
+      render();
+      return [now,sideTotal('A'),sideTotal('B')];
+    });
+    const refresh=page.getByRole('button',{name:'Refresh saved player values'});
+    assert(await refresh.isVisible());
+    await refresh.click();
+    assert.deepEqual(await page.evaluate(()=>[sideTotal('A'),sideTotal('B'),state.A[0].id,state.A[1].value]),[baselineValues[1]-300,baselineValues[2],'current-able',110]);
+    assert.equal(await refresh.isVisible(),false);
+    assert.match(await page.locator('#savedQuoteActionStatus').innerText(),/Updated 1 saved player value/);
+    
     // Exercise the actual button in the mobile/desktop entry point after a complete trade.
     await page.locator('#resetBtn').click();
     const empty = await page.evaluate(() => [sideTotal('A'),sideTotal('B')]);

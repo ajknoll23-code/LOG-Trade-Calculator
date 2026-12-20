@@ -41,6 +41,12 @@ for(const [doc,n] of [[VALUE_UNCERTAINTY,0],[MARKET_VALUE,1],[FV_VOTE_ESTIMATE,2
   assert.equal(evidence(a)[n],null,'matching FV cannot mask an unrelated position');
   doc.players[key].pos=published;
 }
+for(const [doc,n] of [[MARKET_VALUE,1],[FV_VOTE_ESTIMATE,2]]){
+  const original=doc.players[key].sleeper_id;
+  doc.players[key].sleeper_id='99999999';
+  assert.equal(evidence(a)[n],null,'advertised exact evidence ID must match');
+  doc.players[key].sleeper_id=original;
+}
 const originalEvidenceId=VALUE_UNCERTAINTY.players[key].sleeper_id;
 VALUE_UNCERTAINTY.players[key].sleeper_id='99999999';
 assert.equal(evidence(a)[0],null,'matching FV and position cannot mask the wrong Sleeper ID');
@@ -57,7 +63,7 @@ assert.equal(tradeRobustnessAssessment().status,'evaluated');
 const p=PLAYER_DB[key];
 // Fixture passes independently arriving roster metadata through the real merger.
 mergeLeagueRosters({synced_at:1797456000,rosters:[{roster_id:1,team_name:'Fixture',
-  starters:[{name:a.name,player_id:'9',position:p.pos,age:27,birth_date:'1999-12-13'}]}]});
+  starters:[{name:a.name,player_id:'12588',position:p.pos,age:27,birth_date:'1999-12-13'}]}]});
 assert.notEqual(playerValueByKey(key),a0,'fixture must move the current quote');
 assert(savedTradePlayerQuoteIsStale(a));
 assert(!savedTradePlayerQuoteIsStale(b));
@@ -69,6 +75,17 @@ assert.equal(packageMarketValueSummary([a],[b]).status,'partial');
 assert.match(fvVotePackageLineHTML([a],[b]),/no partial total shown/);
 assert.equal(JSON.stringify([a,b]),originalBasket);
 assert.equal(JSON.stringify(tradeVerdictTotals()),verdict);
+const pending={...a,quoteSleeperId:'99999999',id:'ambiguous'};
+assert.equal(refreshableSavedTradePlayer(pending),null);
+assert.equal(refreshSavedTradePlayerQuotes(),1);
+const refreshed=state.A[0];
+assert.equal(refreshed.id,a.id);
+assert.equal(refreshed.quoteSleeperId,'12588');
+assert.equal(refreshed.value,playerValueByKey(key));
+assert.notEqual(refreshed.value,a0);
+assert.equal(state.B[0],b);
+assert.equal(refreshSavedTradePlayerQuotes(),0);
+
 state.A=[];
 add('A',key);const fresh=state.A[0];
 assert.equal(fresh.value,playerValueByKey(key));
@@ -85,6 +102,8 @@ assert(evidence({...manual,value:a0}).every(x=>x===null),'coincidentally matchin
 state.A=[];
 addPickAsset('A','2027',1,'mid');
 assert(!savedTradePlayerQuoteIsStale(state.A[0]));
+assert.equal(packageMarketValueSummary(state.A,state.B).status,'not-applicable');
+assert.match(marketPackageLineHTML(packageMarketValueSummary(state.A,state.B)),/draft picks/);
 console.log('PASS saved FV custody: refresh, artifact guards, unchanged basket/verdict, remove/re-add, stable ID, hypothetical');
 `;
-vm.runInNewContext(script.slice(0,script.indexOf(startup))+'\n'+suite,{assert,console});
+vm.runInNewContext(script.slice(0,script.indexOf(startup))+'\n'+suite,{assert,console,document:{getElementById:()=>null}});
