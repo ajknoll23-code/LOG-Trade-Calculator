@@ -29,14 +29,14 @@ async function check(browser, width) {
       .sides.find(s => s.received_players.length).received_players[0].name =
       '<img src=x onerror=alert(1)> Untrusted Name';
   }
-  let requests = 0, failGrades=false;
+  let requests = 0, failGrades=false, corruptGrades=null;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     const raw=url.host==='raw.githubusercontent.com'&&url.pathname.startsWith('/ajknoll23-code/LOG-Trade-Calculator/refs/heads/main/data/');
     if (url.host !== 'log-comps-test.invalid' && !raw) return route.abort();
     const file = raw ? 'data/'+url.pathname.split('/').at(-1) : url.pathname.slice(1);
     const headers={'Access-Control-Allow-Origin':'*'};
-    if(file==='data/trade_grades.json')return route.fulfill(failGrades?{status:503,headers}:{json:grades,headers});
+    if(file==='data/trade_grades.json')return route.fulfill(failGrades?{status:503,headers}:{json:corruptGrades||grades,headers});
     if (file === 'data/trade_history.json') {
       requests += 1;
       if (width === 320 && requests <= 2) return route.fulfill({status:503});
@@ -297,6 +297,17 @@ async function check(browser, width) {
       await page.waitForFunction(()=>document.querySelector('#logCompHistory')&&!document.querySelector('#logCompHistory').hidden&&document.querySelectorAll('#logCompHistory article').length===1);
       assert.equal(await dash.isVisible(),false);
       assert.equal(await comps.locator('article').count(),1);
+    }
+    if(width===390){
+      // Keep the real receipt visible but do not accept a false final grade.
+      const open=Object.values(grades.grades).find(g=>g.team_status==='open_picks');
+      assert.ok(open);
+      corruptGrades=structuredClone(grades);
+      corruptGrades.grades[open.season+':'+open.trade_id].team_status='graded';
+      await page.goto('https://log-comps-test.invalid/index.html?trade='+open.trade_id+'#trade-comps',{waitUntil:'load'});
+      await page.waitForFunction(n=>document.querySelector('.log-trade-grade-status')?.dataset.scored===String(n),count-1);
+      assert.equal(await comps.locator('article').count(),1);
+      assert.ok((await comps.locator('.log-trade-side-grade').allTextContents()).every(label=> label==='Grade: Pending'));
     }
     assert.deepEqual(errors,[]);
   } finally {

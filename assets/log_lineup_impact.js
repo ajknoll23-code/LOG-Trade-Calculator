@@ -2,11 +2,20 @@
 (function () {
   'use strict';
   const leagueId = '1326679131051532288';
-  const api = 'https://api.sleeper.app/v1';
+  const origin = 'https://api.sleeper.app';
+  const api = origin + '/v1';
+  const weeklyProjectionURL = (season,week) => {
+    const url=new URL(`${origin}/projections/nfl/${season}/${week}`);
+    url.searchParams.set('season_type','regular');positions.forEach(pos=>url.searchParams.append('position[]',pos));
+    return url;
+  };
   const positions = ['QB','RB','WR','TE','K','DL','LB','DB'];
   const flex = {FLEX:['RB','WR','TE'],SUPER_FLEX:['QB','RB','WR','TE'],IDP_FLEX:['DL','LB','DB']};
   const idOK = x => typeof x === 'string' && /^[1-9][0-9]{0,15}$/.test(x);
-  const excluded = new Set(['out','ir','pup','sus','suspended','na','doubtful']);
+  const excluded = new Set(['out','ir','pup','sus','suspended','na','doubtful','inactive','reserve','nfi','retired']);
+  const core={QB:['pass_yd','pass_td','pass_int'],RB:['rush_yd','rush_td','rec','rec_yd','rec_td'],
+    WR:['rec','rec_yd','rec_td'],TE:['rec','rec_yd','rec_td'],K:['fgm','xpm'],
+    DL:['idp_tkl_solo','idp_tkl_ast'],LB:['idp_tkl_solo','idp_tkl_ast'],DB:['idp_tkl_solo','idp_tkl_ast']};
   function settings(doc) {
     if (String(doc?.league_id) !== leagueId ||
         !/^[0-9]{4}$/.test(doc?.season) || !doc?.scoring_settings ||
@@ -17,7 +26,7 @@
     const weights=Object.entries(doc.scoring_settings);
     if (!slots.length || slots.some(s=>!s.eligible) || !weights.length ||
         weights.some(([,w])=>!Number.isFinite(w))) throw Error('Unsupported LOG lineup rules.');
-    return {slots,cap:doc.roster_positions.length,season:doc.season,weights};
+    return {slots,cap:doc.roster_positions.length,season:String(doc.season),weights};
   }
   function ownership(rows) {
     if (!Array.isArray(rows) || rows.length !== 12) throw Error('Complete Sleeper rosters unavailable.');
@@ -31,6 +40,7 @@
       const team = String(r?.roster_id);
       if (String(r?.league_id)!==leagueId || !/^(?:[1-9]|1[0-2])$/.test(team) || teams.has(team))
         throw Error('Sleeper rosters could not be verified.');
+      if(!Object.hasOwn(r,'taxi')||!Object.hasOwn(r,'reserve')) throw Error('Sleeper roster reserve/taxi data is incomplete.');
       const players=ids(r.players), taxi=ids(r.taxi ?? []), reserve=ids(r.reserve ?? []);
       if (!players.size || [...taxi].some(id=>!players.has(id)||reserve.has(id)) ||
           [...reserve].some(id=>!players.has(id))) throw Error('Sleeper roster is incomplete.');
@@ -48,14 +58,14 @@
     let newest=0;
     for (const row of rows) {
       if (row?.week!==week || row?.season!==config.season || row.season_type!=='regular' ||
-          !idOK(row.player_id) || seen.has(row.player_id))
+          row.category!=='proj' || !idOK(row.player_id) || seen.has(row.player_id))
         throw Error('Sleeper projections did not match the selected week.');
       const id=row.player_id;
       seen.add(id);
       const p=row.player;
       const tags=(Array.isArray(p?.fantasy_positions) ? p.fantasy_positions : [])
-        .filter(code=>positions.includes(code));
-      if (!tags.length || !row.game_id || excluded.has(String(p?.injury_status??'').toLowerCase()) ||
+        .filter(code=>positions.includes(code) && core[code].every(field=>Number.isFinite(row.stats?.[field])));
+      if (!tags.length || !row.game_id || [p?.injury_status,p?.status,row.status].some(value=>excluded.has(String(value??'').trim().toLowerCase())) ||
           !row.stats || typeof row.stats!=='object') continue;
       let total=0, parts=0;
       for (const [stat,weight] of config.weights) {
@@ -67,8 +77,8 @@
       const name=[p.first_name,p.last_name].filter(x=>typeof x==='string'&&x.trim()).join(' ').trim();
       if (!name) continue;
       scores.set(id,{id,name,tags,total,questionable:String(p.injury_status??'').toLowerCase()==='questionable'});
-      if (Number.isFinite(row.last_modified) && row.last_modified<=Date.now()+300000)
-        newest=Math.max(newest,row.last_modified);
+      if (Number.isFinite(row.updated_at) && row.updated_at>0 && row.updated_at<=Date.now())
+        newest=Math.max(newest,row.updated_at);
     }
     if (!scores.size) throw Error('No usable projections for this week.');
     return {scores,newest};
@@ -136,7 +146,7 @@
     return out;
   }
 
-  if(typeof module!=='undefined' && module.exports) module.exports={settings,ownership,projections,optimize,scenario,sideTeams};
+  if(typeof module!=='undefined' && module.exports) module.exports={settings,ownership,projections,optimize,scenario,sideTeams,weeklyProjectionURL};
   if(typeof document==='undefined') return;
   const root=document.getElementById('logLineupImpact');
   if(!root) return;
@@ -178,7 +188,7 @@
     const b=result.before,a=result.after;
     if(b.filled===config.slots.length&&a.filled===config.slots.length){
       const d=Math.round((a.total-b.total)*10)/10;
-      card.append(node('p',`${d>0?'+':''}${d.toFixed(1)} projected LOG pts`,'log-impact-total'));
+      card.append(node('p',`${d>0?'+':''}${d.toFixed(1)} partial projected LOG pts`,'log-impact-total'));
       card.append(node('p',`${b.total.toFixed(1)} before → ${a.total.toFixed(1)} after`));
     }else{
       card.append(node('p',`No complete points comparison · ${b.filled}/${config.slots.length} starters projected before, ${a.filled}/${config.slots.length} after.`));
@@ -229,7 +239,7 @@
         showTeam(side,match[side],scenario(snapshot.teams.get(match[side]),input[side].map(p=>p.id),
           input[other].map(p=>p.id),config,baseline.scores));
       }
-      status.textContent=`Week ${week.value} · Sleeper projections scored with LOG rules${baseline.newest?' · newest input '+new Date(baseline.newest).toLocaleString():''}`;
+      status.textContent=`Week ${week.value} · Sleeper projections · partial LOG scoring${baseline.newest?' · newest provider update '+new Date(baseline.newest).toLocaleString():''}`;
     }catch(err){status.textContent=err.message;}
   }
   async function load(useCurrentWeek=false){
@@ -252,9 +262,7 @@
       const requested=Number(week.value), target=(!useCurrentWeek&&requested>=min&&requested<=max)?requested:defaultWeek;
       week.replaceChildren(...Array.from({length:max-min+1},(_,i)=>new Option(`Week ${min+i}`,min+i)));
       week.value=String(target);
-      const url=new URL(`https://api.sleeper.com/projections/nfl/${checked.season}/${target}`);
-      url.searchParams.set('season_type','regular');positions.forEach(pos=>url.searchParams.append('position[]',pos));
-      const projected=projections(await wait(url.toString(),ctl.signal),checked,target);
+      const projected=projections(await wait(weeklyProjectionURL(checked.season,target).toString(),ctl.signal),checked,target);
       if(revision!==token)return;
       config=checked;snapshot=owned;baseline=projected;dataKey=String(revision);
     }catch(err){
