@@ -7,7 +7,9 @@ scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 git archive "$base_ref" index.html data/league_rosters.json data/my_roster.json | tar -x -C "$scratch"
 gate=scripts/validation/trade_release_gate
-day="$(date -u +%F)"
+stamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+day="${stamp:0:10}"
+clock_args=(--at "$stamp")
 review_args=()
 # Only a review file actually changed by this PR can grant an exception.
 if [[ ${2:-} == pr ]]; then
@@ -20,17 +22,18 @@ if [[ ${2:-} == pr ]]; then
     review="${reviews[0]}"
     day="$(basename "$review" .json)"
     review_args=(--review "$review")
+    clock_args=() # Preserve existing date-pinned exception receipts.
   fi
 fi
 report="${QUOTE_RELEASE_REPORT:-/tmp/log-quote-release.json}"
 status=0
 node "$gate/check_quote_release.cjs" --base "$scratch" --candidate "$root" --as-of "$day" \
-  --out "$report" "${review_args[@]}" || status=$?
+  --out "$report" "${clock_args[@]}" "${review_args[@]}" || status=$?
 if [[ -f "$report" ]]; then
   node - "$report" <<'JS'
 const fs=require('node:fs');
 const r=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
-const lines=['### LOG quote release: '+r.status+' ('+r.asOf+' UTC)','',
+const lines=['### LOG quote release: '+r.status+' ('+(r.replayAt||r.asOf)+')','',
   '| Board | Before | After | FV changes | Review flags |',
   '|---|---:|---:|---:|---:|'];
 for(const [name,b] of Object.entries(r.boards)){
