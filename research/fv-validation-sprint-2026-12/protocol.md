@@ -137,3 +137,88 @@ count mixed/pick-only baseline evidence and all trades with archive
 coverage. No estimating a price effect if fewer than 30 strict admissible
 trades and 10 in each non-overlapping half; conversion of executed-trade
 agreement into objective dynasty performance is not assumed.
+
+## G. Stress the most promising age result without refitting it
+
+This is a sensitivity study, not a second confirmatory gate. Freeze the
+two curves from B and its calibration coefficients; measure paired MAE
+differences for WR and RB with player-ID-cluster resampling, by
+overlapping-age support bucket, and for different fixed weights on the
+first versus second future season. Keep the preregistered B verdict.
+
+Separately transport only the age factor to the already dated preseason
+Age Curve V2 quote components; compare preseason controls and the new
+curve against realized 2026 W1–7 and W8–14 separately. This is a retrospective
+transport check of the new curve against a frozen base, not a claim that
+the new predictions were published preseason. Do not fit to 2026, and do
+not use incomplete Week 15. A shadow quote replay for WR uses exact
+unique Sleeper identities and verified DOB, preserves manual anchors,
+never changes current quotes, and reports rather than hides shifts over
+10%. These tests cannot turn a failed B gate into a pass.
+
+## H. Archived Production V2: a reproducible shortlist, not winner-picking
+
+Audit the already-registered Phase 8 monitoring reference versus the
+preseason deployed control on non-overlapping Weeks 1–4, 5–8, and 9–14.
+Separately run a retrospective selection rule that can only see Weeks
+1–4: select exactly one preseason card with zero FantasyPros weight
+(the ongoing provider constraint), highest Spearman on active-game PPG,
+ties by variant ID. Score it unchanged in Weeks 5–8 and 9–14. For each,
+also report frozen FV vs total available production, active cohorts,
+and within-position stage results. Do not count pairwise comparisons
+as independent observations. A research shortlist requires at least
+.02 improvement in active PPG rank correlation in each later block,
+no aggregate regression in total production FV rank in either block,
+and no >=.02 within-position deterioration in both later blocks with
+at least 20 named players. Any success is retrospective on the existing
+2026 board. It is not an immediate activation, a contemporaneous current
+quote comparison, or permission to consume paid feeds.
+
+## I. Do sensitivity bands forecast actual quote drift?
+
+This is an operational diagnostic, not evidence of intrinsic player value.
+Use the first available archived snapshot each ISO week, and for each
+anchor choose the earliest later archived snapshot at least 14 and no
+more than 28 days away. Fit only outcomes available on or before Oct 31;
+test only anchors starting Nov 8 onward. Join both snapshots by unique
+exact Sleeper ID and same primary position, corroborated by the date's
+projection identity. Reject a missing or mismatched uncertainty center.
+Compare the already published sensitivity band to a no-refit position
+band using the 80th percentile of training absolute relative quote drift.
+Score coverage, average span and proper interval score normalized by the
+starting quote. Also show a sensitivity subset with unchanged global
+position/role/age controls. No inference of 80% dynasty value coverage,
+no default change if there are fewer than four later distinct target
+dates, and no alteration to the production range semantics.
+
+## J. League-vote Market Value as a fixed, small FV signal
+
+Fixed non-overlapping 2026 outcomes W1–6, W8–10, W11–14. For each use the
+last archived snapshot strictly before its NFL first kickoff (America/New_York
+game schedule timestamps converted to UTC). Match exact unique archived
+Sleeper IDs, same primary position, and the archived market-to-FV center.
+Require the actual historical market artifact's digest recorded inside the
+snapshot. Do not substitute today's revised votes or values. Original
+market methodology must explicitly pass legacy same-position evidence or
+the V2 method's own robustness flag; keep these distinct and report both.
+For eligible quotes, compare frozen raw FV to 85% FV / 15% Market Value
+at a bounded +/-10% change. Also report uncapped Market Value alone as a
+diagnostic. Primary outcome is realized LOG total production over each
+future window; use the existing completed outcome archive with absent
+producing players as zero only when the exact identity is verified.
+Report within-position results and excluded coverage. Require >=.02
+rank improvement in each diagnostic window and no persistent position
+loss of >=.02 with 20+ players. This tests a production proxy, not
+whether LOG managers would actually pay a different dynasty price.
+
+## K. Can a much smaller position-weight step preserve the signal?
+
+Test a single specified sensitivity arm, one-quarter of the already
+frozen bridge_50 distance from the deployed weights. This fraction is an
+arithmetic cap check (the raw bridge changes RB by about 37%, whose
+quarter distance is about 9.3%), not a search over blend weights.
+Preserve every owner anchor and every unrelated production input. Run
+the exact same current shadow engine and frozen weekly target used in C.
+Because C's results were already observed, this is explicitly
+retrospective sizing, not independent confirmation. Report whether
+the same numerical gates would pass and do not promote even if they do.

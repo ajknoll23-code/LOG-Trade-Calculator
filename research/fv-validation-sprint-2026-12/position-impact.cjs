@@ -9,8 +9,11 @@ const frozen=require('../position-weight-v2/position_weight_v2_phase5_frozen_can
 const file=process.argv[2];
 const day=process.argv[3];
 assert.ok(file&&day);
-const changed=frozen.variants.bridge_50.position_weights;
+const distance=Number(process.argv[4]??1);
+assert.ok([.25,1].includes(distance),'Use the declared full or quarter bridge');
+const bridge=frozen.variants.bridge_50.position_weights;
 const old=frozen.variants.deployed_control.position_weights;
+const changed=Object.fromEntries(Object.entries(old).map(([p,base])=>[p,base+distance*(bridge[p]-base)]));
 assert.equal(frozen.deployment_authorized,false);
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'log-position-shadow-'));
 try{
@@ -57,7 +60,7 @@ try{
     boards[key]={rows:a.length,byPosition,over_10pct:Object.values(byPosition).reduce((s,r)=>s+r.over_10pct,0)};
   }
   const out={as_of:day,research_only:true,comparison:'Exact runtime replay in scratch; no production file touched',
-    baseline_weights:old,candidate_weights:changed,math_invariants_passed:true,boards};
+    bridge_distance:distance,baseline_weights:old,candidate_weights:changed,math_invariants_passed:true,boards};
   fs.writeFileSync(file,JSON.stringify(out,null,2)+'\n');
 } finally {
   fs.rmSync(temp,{recursive:true,force:true});

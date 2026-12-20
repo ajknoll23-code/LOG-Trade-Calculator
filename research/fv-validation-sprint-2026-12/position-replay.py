@@ -15,6 +15,15 @@ def run(impact):
     mutable={k:data[k] for k in ('players','variant_manifest','variants','ruleset','protocol')}
     assert original.canonical_sha256(mutable)==expected
     assert data['deployment_authorized'] is False
+    distance=impact.get('bridge_distance',1.)
+    assert distance in (.25,1.)
+    # The registered control is always immutable. For K only, use the exact
+    # premultipliers frozen before kickoff and the mechanically bounded weights.
+    if distance==.25:
+        data['variants']['bridge_50']={
+            'position_weights':impact['candidate_weights'],
+            'predictions':{k:{'prediction_score':r['effective_prod_mult']*impact['candidate_weights'][r['pos']]}
+                           for k,r in data['players'].items()}}
     evaluator=original.load_model_evaluator()
     outcomes=original.read_json(original.OUTCOMES_PATH)
     evaluator.validate_outcomes(outcomes)
@@ -40,14 +49,15 @@ def run(impact):
             'baseline_accuracy':baseline['accuracy'],'bridge_accuracy':candidate['accuracy'],
             'delta':candidate['accuracy']-baseline['accuracy'],'individual_pairs':pairs}
     old_eval=original.read_json(original.OUTPUT_JSON)
-    assert abs(blocks['1-14']['delta']-old_eval['bridge_50_vs_control']['pairwise_accuracy_delta'])<1e-12
+    if distance==1.:
+        assert abs(blocks['1-14']['delta']-old_eval['bridge_50_vs_control']['pairwise_accuracy_delta'])<1e-12
     p1,p2=blocks['1-7'],blocks['8-14']
     persistent=[k for k,r in p1['individual_pairs'].items() if r['n']>=100 and r['delta']<=-.02
                 and (q:=p2['individual_pairs'].get(k)) and q['n']>=100 and q['delta']<=-.02]
     gates={'both_blocks_at_least_1pp':min(p1['delta'],p2['delta'])>=.01,
            'no_persistent_2pp_pair_regression':not persistent,
            'no_quote_move_above_10pct':impact['boards']['league-first']['over_10pct']==0}
-    return {'frozen_prediction_sha256':expected,'status':'research_only','windows':blocks,
+    return {'frozen_prediction_sha256':expected,'bridge_distance':distance,'status':'research_only','windows':blocks,
             'persistent_pair_regressions':persistent,'gate':gates,'eligible_for_price_review':all(gates.values()),
             'quote_replay':impact}
 
