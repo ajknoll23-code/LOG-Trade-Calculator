@@ -40,3 +40,13 @@ test('dated notes expire',()=>{
  run(script,'2026-12-28T00:00:00Z',`
  for(const a of state.A)assert.doesNotMatch(assetRowHTML('A',a),/data-trade-availability/);`);
 });
+
+test('contradictory same-timestamp receipts fail closed until a newer receipt resolves them',()=>{
+ run(script,'2026-12-21T22:00:00Z',`
+ const a=state.A[0], t=Date.parse('2026-12-21T21:00:00Z')/1000;
+ const check=team=>tradeRecordAvailabilityReceipt({player_id:'7049',team},'jauan jennings','WR',t);
+ check(null);check('NYG');check(null);
+ assert.doesNotMatch(assetRowHTML('A',a),/data-trade-availability/);
+ tradeRecordAvailabilityReceipt({player_id:'7049',team:null},'jauan jennings','WR',t+60);
+ assert.match(assetRowHTML('A',a),/data-trade-availability/);`);
+});
