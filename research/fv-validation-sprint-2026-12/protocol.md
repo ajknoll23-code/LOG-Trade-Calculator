@@ -107,3 +107,33 @@ Audit note for B: an unavailable development-only workload band falls
 back to the nearest populated band (lower band breaks ties). A rookie
 has no pre-NFL season in the lookback; the prior season is not counted as
 missed time. These rules do not change cohort years or decision thresholds.
+
+## E. End-of-season workload trend as a separate production term
+
+On B's same RB/WR cohorts, test a different hypothesis: does late-season
+volume forecast later volume better than the whole anchor season's
+workload level? Keep per-opportunity production, age and prior age
+adjustments fixed between variants. Compare (1) B's whole-season
+workload-band baseline, (2) simple carry-forward of full-season
+17-game-normalized opportunities, and (3) B baseline multiplied by a
+bounded late-minus-early opportunity signal. Split anchor W1–8 and W9
+to the end, divide by calendar weeks (byes and missing time included),
+and use (late pace minus early pace) / full-season pace; cap that
+difference to [−1,+1]. Choose only from slopes 0, .10, .20, .30 using
+development absolute error in future opportunities, not points. Ratio
+is bounded [0.70,1.30]; no price is multiplied. Outcomes and two
+non-overlapping holdouts are as in B. Requires at least 5% lower future
+volume MAE than both controls, no block worse than band baseline,
+and no worse calibrated future points forecast. All thresholds are
+diagnostic, not a direct release gate for today's production formula.
+
+## F. Trade-backed evidence coverage, no outcome-price fitting
+
+Count strictly pre-creation exact player-only 1:1 and more general
+player-only completed transactions in the existing prospective archive
+and reconcile against the exact trade-comps transaction IDs for 2026.
+Do not backfill current values onto historical transactions. Separately
+count mixed/pick-only baseline evidence and all trades with archive
+coverage. No estimating a price effect if fewer than 30 strict admissible
+trades and 10 in each non-overlapping half; conversion of executed-trade
+agreement into objective dynasty performance is not assumed.

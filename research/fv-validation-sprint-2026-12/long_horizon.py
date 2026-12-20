@@ -59,7 +59,7 @@ def bio(path):
     return identities
 
 def annual(archive,weights,y):
-    raw=defaultdict(lambda:dict(opps=0,points=0.,games=0,teams=set(),labels=set()))
+    raw=defaultdict(lambda:dict(opps=0,points=0.,games=0,teams=set(),labels=set(),early_opps=0,late_opps=0))
     seen=set()
     coverage=Counter()
     with gzip.open(archive,'rt') as f:
@@ -77,6 +77,7 @@ def annual(archive,weights,y):
             opps,pts=inp.game(row,weights)
             r=raw[pid]
             r['opps']+=sum(opps)
+            r['early_opps' if int(row['week'])<=8 else 'late_opps']+=sum(opps)
             r['points']+=sum(pts)
             r['games']+=int(sum(opps)>0)
             r['teams'].add(canon_team(row['team']))
