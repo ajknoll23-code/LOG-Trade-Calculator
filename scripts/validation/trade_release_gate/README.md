@@ -75,6 +75,12 @@ review date. The file is a list of objects with an exact `signature` from
 the report and a written `reason` for each sign-off. Sign-offs cannot
 suppress invalid quotes, new duplicate IDs, or runtime floor-provenance errors. They approve only the
 exact before/after pair and board, not a player or a broad price change.
+Owner-approved prices have a separate exact policy ledger: adding, removing
+or moving a pin even one point requires a reviewed signature, including a
+pin on a player not currently rostered. The audit also requires that a
+valid declared pin actually equals the canonical quote in every applicable
+hydration; malformed or unapplied pins cannot be waived by a price review.
+This protects commitments from market blends and input refreshes.
 
 External rankings are optional and advisory. Pass a saved, permitted
 snapshot with `--market /tmp/source.json` once per source. Example format:

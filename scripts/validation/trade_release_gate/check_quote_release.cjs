@@ -59,12 +59,14 @@ function replay(root, day, at=null) {
       if(!store.has(id)) store.set(id,{dataset:{},style:{},setAttribute(){},focus(){}});
       return store.get(id);
     }};
-    boards[name] = JSON.parse(vm.runInNewContext(runtime.slice(0,end) + `
+    const receipt = JSON.parse(vm.runInNewContext(runtime.slice(0,end) + `
       render = () => {};
       for(const mode of order) if(mode === 'L') mergeLeagueRosters(league); else mergeLiveRoster(mine);
-      JSON.stringify(Object.entries(PLAYER_DB).map(([key,p]) => {
-        const anchor = p.pos === 'QB' && Object.hasOwn(QA21_OWNER_APPROVED_QB_ROSTER_FV,key)
-          ? QA21_OWNER_APPROVED_QB_ROSTER_FV[key] : CAL26_FV_OWNER_ANCHORS[key] ?? null;
+      const universal = typeof CAL26_FV_OWNER_ANCHORS === 'undefined' ? {} : CAL26_FV_OWNER_ANCHORS;
+      const quarterback = typeof QA21_OWNER_APPROVED_QB_ROSTER_FV === 'undefined' ? {} : QA21_OWNER_APPROVED_QB_ROSTER_FV;
+      const ownerPolicy = {canonical: universal, quarterback};
+      const rows = Object.entries(PLAYER_DB).map(([key,p]) => {
+        const anchor = p.pos === 'QB' && Object.hasOwn(quarterback,key) ? quarterback[key] : universal[key] ?? null;
         const raw = Object.hasOwn(PROD_MULT,key) ? PROD_MULT[key] : null;
         const prod = productionMultiplier(key, p.role);
         const id = p.fv_age_sleeper_id || tradeQuoteStaticProofId(key,p.pos) || null;
@@ -72,9 +74,15 @@ function replay(root, day, at=null) {
           positionWeight:POSITION_WEIGHT[p.pos],birthDate:p.birth_date ?? null,
           ageMultiplier:effectiveAgeMultiplier(p.pos,p.age,p.role,key,prod,raw),
           productionMultiplier:prod,anchor,runtimeOnly:p.runtimeSyncedOnly === true};
-      }));
+      });
+      JSON.stringify({rows,ownerPolicy});
     `,{Date:FrozenDate,URLSearchParams,window:{location:{search:''}},document,league,mine,order,
       localStorage:{getItem:()=>null},console:{warn(){},log(){}}},{timeout:10000}));
+    boards[name]=receipt.rows;
+    if (name==='static') {
+      // Keep the public replay board enumeration unchanged for all existing consumers.
+      Object.defineProperty(boards,'ownerPolicy',{value:receipt.ownerPolicy,enumerable:false});
+    } else assert.deepEqual(receipt.ownerPolicy,boards.ownerPolicy,'Roster load changed owner pin declarations');
     assert.ok(boards[name].length >= 300, 'Incomplete quote board: '+name);
   }
   return boards;
@@ -180,8 +188,32 @@ function compare(before,after,snapshots,day,allowed) {
     if(!allowed.has(flag.signature)) trouble.push(flag);
     return flag;
   };
+  const ownerPolicy={checked:false,before:0,after:0,flags:[]};
+  if (Object.hasOwn(before,'ownerPolicy') && Object.hasOwn(after,'ownerPolicy')) {
+    ownerPolicy.checked=true;
+    for (const scope of ['canonical','quarterback']) {
+      const prior=before.ownerPolicy[scope],next=after.ownerPolicy[scope];
+      assert.ok(prior && next && !Array.isArray(prior) && !Array.isArray(next) &&
+        typeof prior==='object' && typeof next==='object', 'Missing owner pin ledger');
+      ownerPolicy.before+=Object.keys(prior).length;
+      ownerPolicy.after+=Object.keys(next).length;
+      for (const key of [...new Set([...Object.keys(prior),...Object.keys(next)])].sort()) {
+        const hasNext=Object.hasOwn(next,key);
+        const a=Object.hasOwn(prior,key)?prior[key]:null;
+        const b=hasNext?next[key]:null;
+        const id=scope+':'+key;
+        if (hasNext && (!key.trim()||!Number.isSafeInteger(b)||b<=0)) {
+          const f={board:'owner-policy',kind:'invalid-owner-price-anchor',key,id,before:a,after:b};
+          trouble.push(f);ownerPolicy.flags.push(f);
+        } else if(a!==b) {
+          ownerPolicy.flags.push(requireReview({board:'owner-policy',kind:'owner-price-anchor-change',
+            key,id,before:a,after:b}));
+        }
+      }
+    }
+  }
   const fields = ['age','birthDate','role','raw','productionMultiplier','ageMultiplier','positionWeight','anchor'];
-  for(const board of Object.keys(after)){
+  for(const board of Object.keys(after).filter(key=>key!=='ownerPolicy')){
     const a = before[board], b = after[board];
     const byKey = new Map(a.map(r=>[r.key,r]));
     const byId = new Map();
@@ -201,6 +233,12 @@ function compare(before,after,snapshots,day,allowed) {
         const flag = {board,kind:'invalid-quote',key:now.key,id:now.id,before:sameName?.fv??null,after:now.fv};
         trouble.push(flag); flags.push(flag);
         continue;
+      }
+      if(now.anchor!=null && (!Number.isSafeInteger(now.anchor)||now.anchor<=0||now.fv!==now.anchor)){
+        // If the declared pin and the actual quoted price differ, syntax is
+        // not enough. This remains fatal even if someone approves a price delta.
+        const f={board,kind:'owner-price-anchor-not-applied',key:now.key,id:now.id,before:now.anchor,after:now.fv};
+        trouble.push(f);flags.push(f);
       }
       // This is a provenance requirement, not a price target. A runtime
       // floor quote may still have a separately documented owner anchor;
@@ -249,7 +287,7 @@ function compare(before,after,snapshots,day,allowed) {
   }
   const market = marketAudit(after['league-first'],snapshots,day);
   return {status:trouble.length?'REVIEW_REQUIRED':'PASS',asOf:day,threshold:'>=15% and >=250 FV',
-    boards:summary,trouble,warnings,market:{status:market.coverage.length?'compared':'not supplied',...market}};
+    boards:summary,ownerPolicy,trouble,warnings,market:{status:market.coverage.length?'compared':'not supplied',...market}};
 }
 
 function main(argv) {
