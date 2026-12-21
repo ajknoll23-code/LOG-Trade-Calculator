@@ -6,7 +6,7 @@ It adds no telemetry, rankings, trade submissions or changes to prices/verdicts.
 ## Run a real offer
 1. Enter a real incoming, outgoing or counteroffer before it resolves. Use exact rostered players and real pick assets. Don't use synthetic offers as human results.
 2. In the normal form, select the projection week and load Lineup Impact. The trial copies the verified summary at the moment it starts. No historical projections get recreated from later data. If the lineup data is unavailable, the decision view says so.
-3. Start the trial and pick which side sends your assets. Each screen shows the offer and one view, in random order, without the other view visible. Rate accept/decline/counter/not enough information and whether the view helped. The contents make the views distinguishable, so this is an order-randomized comparison, not double-blind. Avoid reading the old verdict before the trial if possible; the existing entry form still renders it.
+3. Start the trial and pick which side sends your assets. Each screen shows the offer and one view, in random order, without the other view visible. Rate accept/decline/counter/not enough information and whether the view helped. The contents make the views distinguishable, so this is an order-randomized comparison, not double-blind. The opt-in entry screen hides the verdict and asset FV badges so the old verdict is not visible before rating.
 4. Download the ratings to keep them. No response is uploaded. If sharing ratings for analysis, use the private owner chat. Do not include trade-partner messages or identifying details in a public issue.
 
 For the first eight consecutive real, distinct offers, count new-view-only helpful,
