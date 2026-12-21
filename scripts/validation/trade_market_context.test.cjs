@@ -1,0 +1,48 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.resolve(__dirname,'../..');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const logic=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]).find(s=>s.includes('function submitPlayer')).split("\ndocument.getElementById('resetBtn')")[0];
+const league=JSON.parse(fs.readFileSync(path.join(root,'data/league_rosters.json')));
+const mine=JSON.parse(fs.readFileSync(path.join(root,'data/my_roster.json')));
+const finding=require(path.join(root,'assets/log_trade_market_context.js'));
+const date='2026-12-21T01:00:00Z';
+function run(extra,asOf=date,active=true){
+ const now=Date.parse(asOf);
+ class D extends Date{constructor(...a){super(...(a.length?a:[now]));} static now(){return now;}}
+ return vm.runInNewContext(logic+`
+ render=()=>{};mergeLeagueRosters(league);mergeLiveRoster(mine);
+ for(const key of ['tyreek hill','kirk cousins','josh allen']){
+   const p=PLAYER_DB[key];addPlayerAsset(key==='josh allen'?'B':'A',titleCase(key),p.pos,p.age,p.role);
+ }
+ const [hill,cousins]=state.A,allen=state.B[0];
+ `+extra,{Date:D,league,mine,console:{warn(){},log(){}},assert,URLSearchParams,
+  window:{location:{search:''},...(active?{logTradeMarketFinding:finding}:{})},document:{getElementById:()=>null}});
+}
+test('actual saved assets display both directions only where the two outside boards agree',()=>{
+ run(`
+ assert.match(assetRowHTML('A',hill),/Outside market ranks lower/);
+ assert.match(assetRowHTML('A',cousins),/Outside market ranks higher/);
+ assert.match(assetRowHTML('A',hill),/FantasyCalc/);
+ assert.match(assetRowHTML('A',hill),/StatChasers/);
+ assert.match(assetRowHTML('A',hill),/Dec 20 snapshot · no FV change/);
+ assert.doesNotMatch(assetRowHTML('B',allen),/data-trade-market-check/);`);
+});
+test('no note on changed/saved prices, what-if asset, wrong ID or role, or unresolved canonical quote',()=>{
+ run(`
+ for(const diff of [{value:hill.value+1},{quoteKind:'what-if'},{quoteSleeperId:'1'},{pos:'RB'},
+    {provisionalRosterFV:true},{name:'Tyreek Smith'}]){
+   assert.doesNotMatch(assetRowHTML('A',{...hill,...diff}),/data-trade-market-check/);
+ }`);
+});
+test('receipt cannot be used before capture or at/after expiry',()=>{
+ for(const d of ['2026-12-21T00:48:29Z','2026-12-25T07:00:00Z'])run(`
+  assert.doesNotMatch(assetRowHTML('A',hill),/data-trade-market-check/);
+ `,d);
+});
+test('removing the advisory leaves FV and package verdict figures identical',()=>{
+ const get=`
+ for(const a of [...state.A,...state.B])assetRowHTML('A',a);
+ JSON.stringify({A:state.A.map(a=>a.value),B:state.B.map(a=>a.value),verdict:tradeVerdictTotals()});`;
+ assert.equal(run(get),run(get,date,false));
+});
