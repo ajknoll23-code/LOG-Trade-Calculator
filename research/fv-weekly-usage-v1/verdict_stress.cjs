@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const assert=require('node:assert/strict');
-const [root,data]=process.argv.slice(2);
+const [root,data,...extraModes]=process.argv.slice(2);
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const source=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]).find(x=>x.includes('const PLAYER_DB = {'));
 const end=source.indexOf("\ndocument.getElementById('resetBtn')");
@@ -25,17 +25,20 @@ const rnd=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0; return seed/2**32;
 const pull=()=>rows[Math.floor(rnd()*rows.length)];
 const evaluate=(a,b,v)=>calc(a.map(x=>mk({...x,v:x[v]})),b.map(x=>mk({...x,v:x[v]})));
 const equalish=(a,b)=>Math.abs(a-b)<1e-8;
-const modes=['uncapped','guarded'];
+const modes=extraModes.length?extraModes:['uncapped','guarded'];
+for(const name of modes)assert(rows.every(r=>Number.isFinite(r[name])));
 const by={};
 const bin=v=>{
   const b=Math.min(Math.abs(v-.07),Math.abs(v-.2));
   return b<.02?'within_2pp_of_boundary':'other';
 };
-function register(key,model,base,next){
+function register(key,model,base,next,touched){
  const k=[key,model,bin(base.diffPct)].join('/');
- const r=by[k]??=( {n:0,verdict_changes:0,fair_leaves:0,fair_enters:0,flipped_favor:0,adjustment_switches:0,
+ const r=by[k]??=( {n:0,touched:0,verdict_changes:0,fair_leaves:0,fair_enters:0,flipped_favor:0,adjustment_switches:0,
   over_250_package_amplification:0,largest_package_amplification:0} );
  r.n++;
+ r.touched+=Number(touched);
+ assert(touched||base.label===next.label);
  r.verdict_changes+=Number(base.label!==next.label);
  r.fair_leaves+=Number(base.label==='fair'&&next.label!=='fair');
  r.fair_enters+=Number(base.label!=='fair'&&next.label==='fair');
@@ -67,7 +70,7 @@ for(let type=1;type<=3;type++){
     const opposite=evaluate(b,a,'baseline');
     assert(equalish(opposite.A,base.B)&&equalish(opposite.B,base.A)&&equalish(opposite.diffPct,base.diffPct));
   }
-  for(const m of modes)register('1x'+type,m,base,evaluate(a,b,m));
+  for(const m of modes)register('1x'+type,m,base,evaluate(a,b,m),[...a,...b].some(r=>r[m]!==r.baseline));
   found++;valid++;
  }
  assert(found===12000, 'Sparse scenario sampling: '+type+' '+found);
