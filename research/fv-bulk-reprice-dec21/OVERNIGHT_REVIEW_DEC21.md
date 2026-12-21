@@ -18,6 +18,8 @@ The 77-price [Week 14 test board](W14_REPRICE_DEC21.md) remains research, not a 
 
 The native browser also verified an exact four-asset case where a partial price refresh reverses the verdict even though full old and new books agree. The #111 check rejects a wrong ID without writing any part of the basket. The independent [identity review](overnight-identity-resolution/README.md) verified 13 scoring rows for Trey Smack but preserved the original import and prices.
 
+The [joint named-case replay](overnight-named-book/README.md) verifies Bryce, Jefferson and Pittman together with all other quotes unchanged; Trotter is a separate conditional arm. The [historical linebacker return check](overnight-lb-return/README.md) offers an independent reason not to price relief snaps as permanent: mean usage fell from 84% to 33% across 19 broader historical episodes once the regular returned. These are descriptive cases, not a personal probability for Trotter.
+
 ## Next approval
 
 Approve the **no-reprice build** first if the usage and guardrail changes look right. Keep numeric candidates in review until the Week 15 refresh has a complete slate and we can show what the new results actually change. The [closed-week replay runner](overnight-week15-guard/README.md) stages fresh evidence without changing a price. The initial [Week 15 preflight](overnight-week15-guard/WEEK15_PARTIAL_PREFLIGHT_DEC21.json) found 15/16 final scores and incomplete PFR snaps, so it did not alter the W14 draft. The named Bryce (32.70) and Trotter (22.25 while Baun was still out) official W15 points support inspecting their cases, not sneaking a partial extra game into the model.
