@@ -778,6 +778,12 @@ def check_saved_trade_player_quotes():
         check=True,
     )
 
+    subprocess.run(
+        ["node", "--test", str(SCRIPT_DIR / "trade_atomic_saved_refresh.test.cjs")],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+
 
 def check_package_sampling_contract():
     text = INDEX.read_text(encoding="utf-8")
