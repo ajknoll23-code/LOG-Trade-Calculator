@@ -50,3 +50,30 @@ test('contradictory same-timestamp receipts fail closed until a newer receipt re
  tradeRecordAvailabilityReceipt({player_id:'7049',team:null},'jauan jennings','WR',t+60);
  assert.match(assetRowHTML('A',a),/data-trade-availability/);`);
 });
+
+test('official Week 14–15 role context distinguishes current starter, backup, and IR without repricing',()=>{
+ run(script,'2026-12-21T01:00:00Z',`
+ const expected=[
+  ['kirk cousins','1166',586,/remained ahead of Kyler Murray/],
+  ['kyler murray','5849',3966,/returned|dressed|backup/],
+  ['fernando mendoza','13269',2341,/Named starter after Las Vegas traded/],
+  ['wandale robinson','8126',3902,/ruled him out for the rest of 2026/],
+  ['jalen hurts','6904',5637,/Philadelphia put Hurts on IR/],
+ ];
+ for(const [key,id,fv,phrase] of expected){
+  const p=PLAYER_DB[key];
+  addPlayerAsset('B',titleCase(key),p.pos,p.age,p.role);
+  const asset=state.B.at(-1);
+  assert.equal(asset.quoteSleeperId,id);
+  assert.equal(asset.value,fv);
+  assert.match(assetRowHTML('B',asset),phrase);
+ }
+ const hurts=state.B.at(-1);
+ const stamp=Date.parse('2026-12-21T00:59:00Z')/1000;
+ tradeRecordAvailabilityReceipt({player_id:'6904',team:'PHI',injury_status:null},'jalen hurts','QB',stamp);
+ assert.doesNotMatch(assetRowHTML('B',hurts),/Philadelphia put Hurts on IR/);
+ const cousins=state.B.find(a=>a.quoteSleeperId==='1166');
+ tradeRecordAvailabilityReceipt({player_id:'1166',team:'MIN',depth_chart_order:2},'kirk cousins','QB',stamp);
+ assert.doesNotMatch(assetRowHTML('B',cousins),/remained ahead of Kyler Murray/);
+ `);
+});
