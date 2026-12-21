@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'fv-weekly-usage-v1'))
-from multi import arrange,predict,ORIGINS
+from multi import arrange,predict,ORIGINS, vector, cap_games, norm, USAGE, ADV
 from exact import fetch_archived_raw,merge_official,filter_unsafe
 from sources import read_inputs
 
@@ -16,6 +16,7 @@ def main():
     arg=ArgumentParser()
     arg.add_argument('source',type=Path)
     arg.add_argument('out',type=Path)
+    arg.add_argument('--newest-wr-clock', action='store_true')
     a=arg.parse_args()
     a.out.mkdir(parents=True,exist_ok=True)
     weights=json.loads((a.source/'scoring.json').read_text())['scoring_settings']
@@ -28,6 +29,31 @@ def main():
     print('Historical features:',len(hist),'exclusions:',excluded,flush=True)
     test=predict(hist,ORIGINS,HIST)
     test.to_csv(a.out/'historical-forecasts.csv',index=False)
+    if a.newest_wr_clock:
+        # 2024: evaluate only 2025, fully finished. 2025: evaluate only W1–14
+        # 2026; use ranks solely as a short outcome-horizon sensitivity.
+        cols=('week','points','share','role','second','team','pos')
+        names=['year','week','id','pos','future1','future2','games1','games2',*USAGE,*[k for k in ADV if k not in USAGE]]
+        def arr(fr,w):
+            return {k:fr.loc[fr.week.le(w),k].to_numpy() for k in cols}
+        for origin in (2024,2025):
+            more=[]
+            for w in HIST:
+                when=pd.Timestamp(date.loc[(origin,w)])
+                for i,prior in amended[origin-1].items():
+                    cur=amended[origin].get(i)
+                    if cur is None or i not in born or len(prior)<12 or len(cur[cur.week.le(w)])<4:continue
+                    if i in dropped[origin+1]:continue
+                    p,c=arr(prior,18),arr(cur,w)
+                    age=(when-pd.Timestamp(born[i])).days/365.2425
+                    if c['pos'][-1]!='WR' or not 24<=age<=30:continue
+                    old=amended[origin-2].get(i,prior.iloc[:0])
+                    games=len(amended[origin+1].get(i,old.iloc[:0]))
+                    more.append([origin,w,i,'WR',exact[origin+1].get(i,0.),float('nan'),games,float('nan'),*vector(p,c,arr(old,18),age,w)])
+            batch=pd.DataFrame(more,columns=names)
+            from multi import start_prediction
+            results=pd.concat([start_prediction(pd.concat([hist,batch],ignore_index=True),origin,w,'WR') for w in HIST])
+            results.to_csv(a.out/f'newest-wr-clock-{origin}.csv',index=False)
     views=[]
     for w in LIVE:
         a1=arrange(date,born,exact,amended,True,(),w)
