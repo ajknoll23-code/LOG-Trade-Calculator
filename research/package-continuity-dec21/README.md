@@ -46,3 +46,11 @@ Held Jeanty at 7,035 and evaluated all **3,142,849** unique three-player bundles
 The warning-only candidate is separately staged in [draft #115](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/115). It is not merged or deployed, and does not load any of these challenger scores.
 
 [Historical scope trace and V4 fallback controls](SCOPE_FINDINGS.md) identify which rule caused the Jeanty result and why a simple cutoff is not a safe fix.
+
+## Dec. 21 outcome and release boundary
+
+- [Guarded candidate](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/117): only three exact Week 14-backed price changes and a clearer raw-vs-adjusted verdict if the same trade receives different grades. Draft, not deployed.
+- [Roster-constrained stress](GUARDED_PRICE_PREFLIGHT.md): the legacy formula can add 9,984 FV to Gibbs's side after a 313 FV improvement to the opposing package. This risk exists independently of the proposed player values. The new display separates the two verdicts; it does not eliminate the bonus on the math layer.
+- [Smooth kernel and balanced pilot](EXACT_V6_EXTENSION.md): exact V6 normalized results in all 504 originally calibrated cases. Smooth extensions fix marginal reversals; uniform application is too severe in many new contexts. The moderated bridge preserves archived direction but needs new near-parity evidence, and the pilot intentionally sends no votes.
+- [Archive diagnostic](MIXED_ARCHIVE_SENSITIVITY.md): all 11 post-V6 completed trades in the archived sample include picks, so zero are valid exact player-only confirmation.
+- [Comparable public calculator case](DEALER_GIBBS_OBSERVED.md) and [Week 15 interim refresh](WEEK15_PARTIAL_PRICE_CHECK.md): the same asset names do not imply the same raw values or league format; all 15 finalized games have verified snap coverage, but the week is not complete.
