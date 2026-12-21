@@ -1,0 +1,12 @@
+# LOG Trade Calculator: combined no-reprice review
+
+**Review stack only, not deployed.** Bundles the narrower [usage work #106](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/106), [price-neutral label separation #110](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/110) and the independent [atomic saved-quote repair #103](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/103). Approve this stack only if you want all three together; otherwise choose the smaller draft. Do not merge or deploy both an individual draft and an unchanged copy of this stack.
+
+- Named trade rows show **verified workload and scoring separately**. Anzalone shows full-time usage, 99% defensive snaps, 13 games, and 9.9 LOG PPG. His FV stays at 2,407. Missing evidence is labeled unavailable rather than low talent.
+- Position Leaders uses the same verified identity as Add Player. One displayed Kevin Coleman Jr. quote at 701 after verification, not both 1,676 and 701. Bam Knight no longer appears alongside Zonovan Knight. The underlying historical rows remain available to research and are not silently repriced.
+- Editing a canonical player's visible role text alone cannot move their price. Current legacy role-derived numbers are explicitly carried forward as provisional numeric priors. Free Agent Board and snapshot code agree. A new measured input only retires a guarded carryforward on exact reviewed evidence, not on wording.
+- Saved quotes either refresh together or stay unchanged when one identity is unverified. An explicit What-if is still user controlled. Picks, owner pins, market model and package formula are unchanged.
+
+**Verification:** all 25 repository regression groups passed combined. Exact priced replay: zero changes in 565 static quotes and 661 loaded quotes for each roster order. Independent Free Agent Board output: all 1,628 live-priced output rows unchanged. Actual Chromium Add Player, technical prior guard, missing-data cases and saved quote refresh passed at 320, 390 and 1280 px.
+
+This stack intentionally excludes the [Week 14 reprice proposal #102](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/102), [Bryce QB trial #107](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/107), [Trotter/IDP trial #108](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/108) and [young RB research #109](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/109). No pricing candidate is part of this stack; complete Week 15 comparison and case-by-case release review remain separate.

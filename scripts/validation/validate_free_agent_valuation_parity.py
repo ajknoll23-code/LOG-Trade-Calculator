@@ -82,9 +82,10 @@ def _board_canonical_values(board_text: str):
             r"""
 const __rows = {};
 for (const [key, info] of Object.entries(PLAYER_DB)) {
-  const rm = productionMultiplier(key, info.role);
+  const inputs = typeof quotePriceInputs === 'function' ? quotePriceInputs(key, info.pos, info.age, info.role) : null;
+  const rm = inputs ? inputs.production : productionMultiplier(key, info.role);
   const rawRm = Object.prototype.hasOwnProperty.call(PROD_MULT, key) ? PROD_MULT[key] : null;
-  const am = effectiveAgeMultiplier(info.pos, info.age, info.role, key, rm, rawRm);
+  const am = effectiveAgeMultiplier(info.pos, info.age, inputs ? inputs.curveRole : info.role, key, rm, rawRm);
   __rows[key] = {
     value: playerValue(info.pos, info.age, info.role, key),
     prod_mult: rm,

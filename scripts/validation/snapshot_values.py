@@ -149,11 +149,21 @@ def load_from_html(html_path):
         parse_simple_numeric_object(extract_object_body(content, "CAL26_FV_OWNER_ANCHORS"))
         if "const CAL26_FV_OWNER_ANCHORS = {" in content else {}
     )
+    priors_enabled = "const LOG_NUMERIC_CARRYFORWARDS_V1 = {" in content
+    carryforwards = json.loads("{" + extract_object_body(content, "LOG_NUMERIC_CARRYFORWARDS_V1") + "}") if priors_enabled else {}
+    successors = json.loads("{" + extract_object_body(content, "LOG_NUMERIC_PRIOR_SUCCESSORS_V1") + "}") if priors_enabled else {}
+    migration_date = re.search(r"const LOG_NUMERIC_PRIORS_AS_OF = '([^']+)';", content) if priors_enabled else None
+    if priors_enabled and not migration_date:
+        raise RuntimeError("Numeric carryforwards require a dated migration baseline")
     verified_date = re.search(r"const LOG_NON_RB_FV_AS_OF = '([0-9-]+)';", content)
     if "const LOG_VERIFIED_NON_RB_DOB =" in content and not verified_date:
         raise RuntimeError("Verified non-RB DOB table requires an explicit age vintage")
     return {
         "non_rb_fv_as_of": date.fromisoformat(verified_date.group(1)) if verified_date else None,
+        "numeric_priors_enabled": priors_enabled,
+        "numeric_price_carryforwards": carryforwards,
+        "numeric_price_successors": successors,
+        "numeric_priors_as_of": migration_date.group(1) if migration_date else None,
         "cal26_fv_owner_anchors": cal26_overrides,
         "player_db": player_db,
         "prod_mult": prod_mult,
@@ -209,7 +219,7 @@ def age_multiplier(pos, age, role, real_production, raw_production, cfg):
 
         if (
             pos == "RB"
-            and role == "Elite"
+            and role in {"Elite", "CarryforwardRBPolicy"}
             and age <= 25
             and isinstance(raw_production, (int, float))
             and raw_production >= 0.65
@@ -277,7 +287,7 @@ def rb_monotone_age_anchor(age, role, real_production, raw_production, cfg):
         "RB", age, role, real_production, raw_production, cfg
     )
     qualifies_elite_youth = (
-        role == "Elite"
+        role in {"Elite", "CarryforwardRBPolicy"}
         and isinstance(raw_production, (int, float))
         and raw_production >= 0.65
     )
@@ -334,7 +344,8 @@ def effective_age_multiplier(
         norm_key = normalize_lookup_name(key)
         evidence = cfg.get("verified_non_rb_dob", {}).get(norm_key)
         row = cfg["player_db"].get(norm_key)
-        if not evidence or not row or row["pos"] != pos or row["age"] != age or row["role"] != role:
+        if (not evidence or not row or row["pos"] != pos or row["age"] != age or
+                (row["role"] != role and role != "CanonicalRoleNeutral")):
             return baseline
         player_id, dob, verified_pos = evidence
         if (verified_pos != pos or
@@ -368,20 +379,54 @@ def effective_age_multiplier(
     )
 
 
+def _numeric_prior_retired(prior, proof, pos, raw, cfg, as_of=None):
+    if (not prior or not proof or not re.fullmatch(r"[1-9][0-9]{0,11}", str(prior.get("id") or ""))
+        or str(proof.get("id")) != str(prior.get("id")) or proof.get("pos") != pos
+        or prior.get("pos") != pos or proof.get("observedRaw") != raw
+        or isinstance(proof.get("observedRaw"), bool) or isinstance(raw, bool)
+        or not isinstance(raw, (int, float)) or not math.isfinite(raw) or not .15 <= raw <= 1.55
+        or not re.fullmatch(r"[0-9a-f]{64}", str(proof.get("receipt") or ""))):
+        return False
+    try:
+        stamp = proof.get("reviewedAt")
+        instant = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        if instant.strftime("%Y-%m-%dT%H:%M:%SZ") != stamp:
+            return False
+        original = datetime.strptime(cfg["numeric_priors_as_of"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError, KeyError):
+        return False
+    return original < instant <= (as_of or datetime.now(timezone.utc))
+
+
+def quote_price_inputs(key, pos, age, role, cfg, source_sleeper_id=None, as_of=None):
+    """Canonical FV separates stored numeric price inputs from display labels."""
+    row = cfg["player_db"].get(key)
+    if (not cfg.get("numeric_priors_enabled") or row is None or row["pos"] != pos
+        or row["age"] != age or row["role"] != role):
+        rm, raw = production_multiplier(key, role, cfg["prod_mult"], cfg["no_real_history"],
+                                        cfg["role_mult"], cfg.get("cal22_keys", set()))
+        return rm, raw, role
+    raw = cfg["prod_mult"].get(key)
+    prior = cfg["numeric_price_carryforwards"].get(key)
+    explicit = str(source_sleeper_id) if source_sleeper_id is not None else None
+    row_id = str(row["fv_age_sleeper_id"]) if row.get("fv_age_sleeper_id") is not None else None
+    identity = explicit or row_id
+    valid = bool(prior and prior["pos"] == pos and (identity is None or str(prior.get("id")) == identity))
+    apply = valid and not _numeric_prior_retired(prior, cfg["numeric_price_successors"].get(key),
+                                                 pos, raw, cfg, as_of)
+    measured = max(.15, raw) if isinstance(raw, (float, int)) and not isinstance(raw, bool) and math.isfinite(raw) else .15
+    rm = max(measured, prior["carry"]) if apply and prior["carry"] is not None else measured
+    curve_role = "CarryforwardRBPolicy" if apply and prior["youth"] else "CanonicalRoleNeutral"
+    return rm, raw, curve_role
+
+
 def compute_all_values(cfg):
     results = {}
     for key, info in cfg["player_db"].items():
         pos, age, role = info["pos"], info["age"], info["role"]
-        rm, raw_rm = production_multiplier(
-            key,
-            role,
-            cfg["prod_mult"],
-            cfg["no_real_history"],
-            cfg["role_mult"],
-            cfg.get("cal22_keys", set()),
-        )
+        rm, raw_rm, curve_role = quote_price_inputs(key, pos, age, role, cfg)
         am = effective_age_multiplier(
-            pos, age, role, key, rm, raw_rm, cfg
+            pos, age, curve_role, key, rm, raw_rm, cfg
         )
         pw = cfg["position_weight"].get(pos, 1.0)
         # JavaScript Math.round() rounds positive .5 ties upward; Python's
