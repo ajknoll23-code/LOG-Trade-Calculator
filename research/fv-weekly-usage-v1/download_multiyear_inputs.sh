@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Public data only. Does not write to calculator inputs or use credentials.
 set -euo pipefail
-root=${1:?Usage: download_multiyear_inputs.sh DEST}
+root=${1:?Usage: download_multiyear_inputs.sh DEST [CURRENT_WEEK]}
+current=${2:-14}
+case "$current" in 4|5|6|7|8|9|10|11|12|13|14|15|16|17) ;; *) echo 'Invalid research-week cutoff' >&2; exit 2;; esac
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$root"/{unified,raw,injury,rosters}
 base=https://github.com/nflverse/nflverse-data/releases/download
@@ -19,7 +21,7 @@ for y in $(seq 2013 2026); do
   fi
   n=17
   if [ "$y" -ge 2021 ]; then n=18; fi
-  if [ "$y" -eq 2026 ]; then n=14; fi
+  if [ "$y" -eq 2026 ]; then n="$current"; fi
   for w in $(seq 1 "$n"); do
     curl -fsSL --retry 2 "https://api.sleeper.com/stats/nfl/$y/$w?season_type=regular" |
       gzip -1 > "$root/raw/$y-$w.json.gz.tmp"
