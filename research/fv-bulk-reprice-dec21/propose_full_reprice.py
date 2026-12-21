@@ -1,4 +1,4 @@
-"""Review-only Week 14 pricing shadow; never modifies app inputs or emitted prices."""
+"""Review-only closed-week pricing shadow; never modifies application inputs or live quotes."""
 import argparse,csv,json,math,re
 from collections import Counter,defaultdict
 from pathlib import Path
@@ -16,10 +16,28 @@ def load(p):return json.loads(p.read_text())
 def metrics(row):
     f=row['next_two_season_LOG_point_forecasts_not_prices']
     return {k:v[0]+.65*v[1] for k,v in f.items()}
-def calculate(root,d,quotes,native):
+def validate_closed_bundle(b,preflight,week,quote_source):
+    if (b.get('season'),b.get('through_completed_week'))!=(2026,week):
+        raise ValueError('wrong completed input week')
+    if week==14 and preflight is None:return
+    if (not preflight or preflight.get('consistent_closed_week') is not True or
+        (preflight.get('season'),preflight.get('week'))!=(2026,week) or
+        preflight.get('official_results_present')!=preflight.get('scheduled_games') or
+        not isinstance(preflight.get('scheduled_games'),int) or preflight['scheduled_games']<=0 or
+        any(preflight.get(k) for k in ('missing_official_result','completed_club_games_missing_scoring_coverage',
+          'completed_club_games_missing_PFR_coverage','conflict_count'))):
+        raise ValueError('whole-week coverage not verified')
+    if b.get('quote_identity_revision')!=quote_source:
+        raise ValueError('compare the same exact quote source')
+    for k,z in (('games.csv','games'),('snap-2026.csv','snaps')):
+        v=b.get('input_content_hashes',{}).get(k)
+        if not isinstance(v,str) or not re.fullmatch(r'[0-9a-f]{64}',v) or v!=preflight.get('source_sha256',{}).get(z):
+            raise ValueError('football input and closed-week source mismatch: '+k)
+def calculate(root,d,quotes,native,bundle=None,preflight=None,week=14):
     qdoc=load(quotes); base={x['key']:x for x in load(native)}
     q={x['id']:x for x in qdoc['verified_player_quotes']}
-    b=load(d/'ALL_PLAYER_INPUTS_W14_DEC21.json')
+    b=load(d/'ALL_PLAYER_INPUTS_W14_DEC21.json') if bundle is None else bundle
+    validate_closed_bundle(b,preflight,week,qdoc['pinned_git_source'])
     fixtures=load(d/'ALL_POSITION_VALUE_REVIEW_DEC21.json')
     f={r['sleeper_id']:r for r in b['football_inputs']}
     actual={r['sleeper_id'] for k in ('other_verified_actuals_no_forecast','kicker_actuals') for r in b[k]}
@@ -40,7 +58,8 @@ def calculate(root,d,quotes,native):
     for id,r in f.items():
         assert (q[id]['key'],q[id]['pos'])==(r['key'],r['LOG_position'])
     comp=[q[x]['fv'] for x in (SIMPSON,MCFADDEN)]
-    assert all(q[x]['pos']=='LB' and f[x]['LOG_position']=='LB' and base[q[x]['key']]['raw'] for x in (SIMPSON,MCFADDEN))
+    comp_ok=all(q[x]['pos']=='LB' and f.get(x,{}).get('LOG_position')=='LB' and base[q[x]['key']]['raw'] for x in (SIMPSON,MCFADDEN))
+    if week==14:assert comp_ok
     # Smaller current-role comp, no premium before durability is known.
     trot=min(comp)
     rows=[]
@@ -53,6 +72,8 @@ def calculate(root,d,quotes,native):
         alt=None; low=None; high=None
         if not exact: why='identity_not_safe'
         elif r['anchor'] is not None: why='owner_pin_unchanged'
+        elif week>14 and (id in FOCUS or id in pilot) and (not m or (id==TROTTER and not comp_ok)):
+            why='named_case_missing_completed_inputs'
         elif id==TROTTER:
             assert r['raw'] is None and r['runtimeOnly'] and v==pilot[id]['old'] and m
             v=trot;low=1394;high=comp[1];alt=wider[id]['shadow'];why='documented_floor_gap_role_comp'
@@ -138,15 +159,24 @@ def calculate(root,d,quotes,native):
         if r['delta']:g[r['reason']]+=1
     comps=[]
     for id in (TROTTER,SIMPSON,MCFADDEN,'12566','13482'):
+        if id not in f:continue
         x=f[id];comps.append(dict(name=x['key'],id=id,quote=q[id]['fv'],age=x['age_years_at_checkpoint'],
            active=x['active_games'],ppg=x['points_per_active_game'],def_snap=x['defensive_snap_share'],forecast=metrics(x)))
-    return dict(status='review_only_not_a_release',baseline_main=qdoc['pinned_git_source'],ascertainment='completed_week_14_only',
-        method='Prior-year vs W14 two-model discounted football forecasts, magnitude shrunk and capped for broad arm. Individual WR source and independently verified IDP missing-input arms shown separately. Proposal tested against live quote and package mechanics; not proven accepted prices.',
+    return dict(status='review_only_not_a_release',baseline_main=qdoc['pinned_git_source'],ascertainment=f'completed_week_{week}_only',
+        method=f'Prior-year vs W{week} two-model discounted football forecasts, magnitude shrunk and capped for broad arm. Individual WR source and independently verified IDP missing-input arms shown separately. Proposal tested against live quote and package mechanics; not proven accepted prices.',
         trotter_comps=comps,groups=dict(groups),reason_counts=dict(Counter(r['reason'] for r in rows)),rows=rows)
 def main():
     p=argparse.ArgumentParser()
     for key in ('root','quotes','native','out','csv'):p.add_argument(key,type=Path)
-    a=p.parse_args(); z=calculate(a.root,Path(__file__).parent,a.quotes,a.native)
+    p.add_argument('--week',type=int,choices=range(14,19),default=14)
+    p.add_argument('--bundle',type=Path)
+    p.add_argument('--preflight',type=Path)
+    a=p.parse_args()
+    if a.week!=14 and (not a.bundle or not a.preflight):p.error('a later week requires the explicit bundle and closed-week proof')
+    if a.out.exists() or a.csv.exists() or a.out.resolve()==a.csv.resolve():
+        p.error('write only to two new review paths')
+    z=calculate(a.root,Path(__file__).parent,a.quotes,a.native,
+       load(a.bundle) if a.bundle else None,load(a.preflight) if a.preflight else None,a.week)
     a.out.write_text(json.dumps(z,indent=2,allow_nan=False)+'\n')
     with a.csv.open('w',newline='') as fh:
         w=csv.DictWriter(fh,fieldnames=z['rows'][0],lineterminator='\n');w.writeheader();w.writerows(z['rows'])
