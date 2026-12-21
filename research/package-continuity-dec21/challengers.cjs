@@ -2,7 +2,7 @@
 // Independent, review-only formulas. Numbers are stress coordinates, not fitted league preferences.
 const valid=new Set(['QB','RB','WR','TE','DL','LB','DB']);
 const total=a=>a.reduce((s,x)=>s+x,0);
-const modes=['raw','rank90','concentration35','slot300','geometric50','norm3','norm3floor75','pairedRank50','pairedRank25','pairedResidual3','blendResidual25'];
+const modes=['raw','rank90','concentration35','slot300','geometric50','norm3','norm3floor75','pairedRank50','pairedRank25','pairedResidual3','blendResidual25','valueScaleFirst','valueScaleSecond','valueScaleFifth'];
 function score(values,mode){
  const sorted=[...values].sort((a,b)=>b-a);
  const sum=total(sorted);
@@ -13,6 +13,13 @@ function score(values,mode){
  if(mode==='norm3'||mode==='norm3floor75'){
   const norm=Math.cbrt(total(sorted.map(x=>x**3)));
   return mode==='norm3'?norm:Math.max(norm,.75*sum);
+ }
+ const tau={valueScaleFirst:5076,valueScaleSecond:3142,valueScaleFifth:1394}[mode];
+ if(tau){
+  // H(v)=v+v^3/tau^2, invert analytically. This uses LOG reference pick levels as
+  // shape coordinates, not pick value changes or third-party coefficients.
+  const totalTransformed=total(sorted.map(v=>v+v**3/tau**2));
+  return (2*tau/Math.sqrt(3))*Math.sinh(Math.asinh((3*Math.sqrt(3)*totalTransformed)/(2*tau))/3);
  }
  if(mode==='geometric50')return total(sorted.map((x,i)=>x*.5**i));
  throw Error(mode);
