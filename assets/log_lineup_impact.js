@@ -153,6 +153,7 @@
   }
   const signedPoints=value=>value==null?'Points unavailable':`${value>0?'+':''}${value.toFixed(1)} projected pts`;
   if(typeof module!=='undefined' && module.exports) module.exports={settings,ownership,projections,optimize,scenario,sideTeams,weeklyProjectionURL,projectedDelta};
+  if(typeof window==='object')window.LOGLineupCore=Object.freeze({settings,ownership,projections,scenario,weeklyProjectionURL,projectedDelta});
   if(typeof document==='undefined') return;
   const root=document.getElementById('logLineupImpact');
   if(!root) return;
