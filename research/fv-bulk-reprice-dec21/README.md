@@ -35,7 +35,7 @@ A second model learns marginal weekly LOG football points: optimize the 12 leagu
 
 Under current slot counts it found 11.67 of the future top 24 vs 10.33 for ranking by expected total points, but it lost overall ranking accuracy against the **same future marginal target** (.686 vs .697). The slot model aligned better with the order of 296 usable exact-ID LOG startup picks under the **old** format (.747 vs .671 rank correlation), while doing worse on IDP alone (.619 vs .697). That's useful evidence that lineup scarcity helps explain how the league drafted, not enough to move the cross-position price curve. One startup, veteran-only comparable set, no auction prices, no historically reconstructed same-week FV.
 
-See [the safety appendix](SAFETY.md) for the full 1-for-2 domain, old/new quote mixing and experimental package taper.
+See [the safety appendix](SAFETY.md) for the full 1-for-2 domain, old/new quote mixing and experimental package taper. [Private pilot plan](PROSPECTIVE_PILOT.md) and [full-quote capture](CAPTURE.md) describe the exact test that could earn a release. Start smaller if needed: 48 offense quotes meet both outside market and prior-week confirmation, but even that variant changes 418 of 36,000 synthetic verdicts.
 
 ## Reproduce, isolate, and follow up
 
