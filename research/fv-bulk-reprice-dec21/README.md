@@ -29,6 +29,8 @@ The last rule exchanges two *existing* quotes at the same position. It only allo
 - **Real LOG exchanges:** 27 completed trades archived, ten initially with complete contemporaneous assets, six replayable with all player forecasts also matched. All six included picks; keep original pick terms unchanged. Original swaps narrowed the raw price gap in three, widened it in one, and left two unchanged. Accepted deals are not necessarily fair and this sample is too small to set a numeric exchange rate. The submitted league preferences had only 11 exact matched ballots from one contributing member, so they do not rescue the empirical case.
 - **Training stability vs actual prediction:** 400 whole-training-season refits of the pre-existing two-stage model changed none of the 69 conservative directions; this reflects uncertainty from that training sample and model, not outcome accuracy or market agreement. Scores and picks remain frozen for a genuine forward check.
 
+For the larger stale-prior cases the careful swap rule leaves alone, see [the individual outlier review](OUTLIERS.md).
+
 ## Separate cross-position starter test
 
 A second model learns marginal weekly LOG football points: optimize the 12 league lineups as one player pool, respecting dedicated slots and nested FLEX/SUPER_FLEX/IDP_FLEX, remove an individual starter, and re-optimize. The exact difference is points the player added above all other eligible NFL options. This is an idealized league-wide lineup counterfactual, not an actual waiver player, roster or trade price. The greedy optimum for nested eligibility was reproduced against an independent linear-assignment solver on 45 randomized lineups and with each player removed.

@@ -15,3 +15,14 @@ node full_quote_capture.cjs /checkout /private/research/retrospective-only.json 
 The local timestamp is not sufficient. For prospective results, independently archive the exact bytes with a GitHub artifact or an equivalent timestamped, immutable project record, retain its receipt, and require the date to be strictly before the transaction or bid **submission**. Price captures must meet current-data expiry and full quote-sheet parity, then match a separately frozen eligible forecast when grading. Do not publish the raw waiver receipts, the owner/account identifiers, or individual historical bid data in a public repo.
 
 Use the [pilot plan](PROSPECTIVE_PILOT.md) to collect cleaner league preference evidence only if the owner wants to run it. No ballot or notification to other managers was sent or scheduled.
+
+## Grade only genuinely later trades
+
+The owner-only archived December quote packet holds existing FV and both hypothetical quote versions by exact ID. Its independent Library creation timestamp is 2026-12-21 04:56:06.958978 UTC. The paired [future scorer](prospective_trade_score.py) requires a verified archive timestamp and packet SHA-256; it checks submission (not just processing) time, exact player custody, no pick/FAAB terms, and an eight-day expiry from the original capture. It admits **zero** of the 27 prior accepted LOG trades for that fixed packet. This is the expected pre-decision result, not a failed match or evidence against the candidate.
+
+```sh
+python -m unittest -v test_prospective_trade_score
+python prospective_trade_score.py /private/version-zero.json /private/sleeper-transaction-receipts /private/result.json \
+  --archive-sha256 EXACT_PRIVATE_PACKET_SHA256 \
+  --independently-verified-archive-at ISO_SERVER_CREATION_DATETIME
+```
