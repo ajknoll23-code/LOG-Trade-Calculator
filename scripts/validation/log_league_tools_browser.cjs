@@ -45,7 +45,7 @@ try{
   assert.equal(await p.locator('tr[data-team-id]').count(),12);
   assert(!requested.some(path=>path.startsWith('/v1/league')));
   assert(!requested.some(path=>/decision_trial|package_cutoff/.test(path)));
-  assert(await p.getByRole('link',{name:'Player Finder'}).isVisible());
+  assert.equal(await p.getByRole("link",{name:"Player Finder"}).count(),0);
   await p.getByRole('link',{name:'Lineup Impact'}).click();
   const teamA=p.locator('[name=teamA]'),teamB=p.locator('[name=teamB]');
   await p.waitForFunction(()=>!document.querySelector('[name=teamA]').disabled);
