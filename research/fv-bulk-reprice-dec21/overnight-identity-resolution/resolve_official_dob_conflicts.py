@@ -69,12 +69,21 @@ def main():
   y=list_p[0];g,pfr=y['gsis_id'],y['pfr_id']
   if len(people_ids[g])!=1 or sum(t['pfr_id']==pfr for t in people)!=1 or int(y['draft_pick'])!=p['draft_pick'] or team(y['draft_team'])!=p['club']:
    cases.append(b|p|{'status':'still_held','reason':'one-to-one or official draft metadata mismatch'});continue
-  matches=[]; incompatible=[]; unit,snapkey,mapping=METRIC[pos]
+  matches=[]; incompatible=[]; aligned=[]; unit,snapkey,mapping=METRIC[pos]
   for (id,w,t,gid),values in sorted(raw.items()):
    if id!=i:continue
    nflstat=by_n.get((g,w,t,gid));snap=by_s.get((pfr,w,t,gid))
    if not nflstat or not snap or number(snap[unit])<=0:continue
    version={k:(number(values.get(k)),number(nflstat.get(nfl))) for k,nfl in mapping.items()}
+   if i=='13395' and w==8 and pos=='DL' and gid=='2026_08_TEN_CIN':
+    # This specific receipt compares two coding schemes for tackle ownership.
+    # Do not treat the bridge as direct LOG scoring or apply it to other weeks.
+    raw_solo,direct=version['idp_tkl_solo']
+    primary_assisted=number(nflstat.get('def_tackles_with_assist'))
+    if (raw_solo,direct,primary_assisted)==(1.,0.,1.) and number(values.get('idp_tkl_loss'))==number(nflstat.get('def_tackles_for_loss'))==1.:
+      version['idp_tkl_solo']=(raw_solo,direct+primary_assisted)
+      aligned.append({'week':w,'NFLverse_unassisted':direct,'NFLverse_primary_with_assist':primary_assisted,
+        'Sleeper_primary_solo':raw_solo,'TFL_agrees':True,'usage':'identity fingerprint only; never a public scoring transform'})
    if any(abs(a-b)>.001 for a,b in version.values()):
     incompatible.append({'week':w,'why':'different mapped stat value','differences':{k:v for k,v in version.items() if abs(v[0]-v[1])>.001}});continue
    posv={k:a for k,(a,b) in version.items() if a>0}
@@ -86,7 +95,7 @@ def main():
       or (o['gsis_id']==g or o['pfr_id']==pfr) and o['sleeper_id'] not in ('', 'NA',i) for o in existing)
   good=not collision and not incompatible and len(matches)>=4 and len(set(g for row in matches for g in row['exact_positive_actions']))>=2
   cases.append(b|p|{'gsis_id':g,'pfr_id':pfr,'status':'research_only_reconciled_identity' if good else 'still_held',
-                  'confirmed_weeks':len(matches),'exact_games':matches,'incompatible_or_different_stat_weeks':incompatible,'crosswalk_collision':collision})
+                  'confirmed_weeks':len(matches),'exact_games':matches,'incompatible_or_different_stat_weeks':incompatible,'explicit_semantics_receipts':aligned,'crosswalk_collision':collision})
  a.out.write_text(json.dumps({'status':'no_production_quote_age_or_model_change','through_week':14,'cases':cases},indent=2)+'\n')
  print([(x['key'],x['status'],x.get('confirmed_weeks'),len(x.get('incompatible_or_different_stat_weeks',[]))) for x in cases])
 if __name__=='__main__':main()

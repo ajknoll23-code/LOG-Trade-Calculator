@@ -18,13 +18,15 @@ The help text and summary now distinguish season workload from short-term snap c
 
 The 77-price [Week 14 test board](W14_REPRICE_DEC21.md) remains research, not a ship list. No model validated absolute trade prices for everyone. The strongest measurable changes were specific: check an individual production or job change, leave uncertain or unstable roles provisional, and keep raw Fair Value separate from the package verdict. A targeted package stress test still creates extreme jumps; refreshing saved quotes together eliminates mixed-price writes but not the underlying premium cliff. [Boundary and cutover results](overnight-release-check/README.md)
 
-The native browser also verified an exact four-asset case where a partial price refresh reverses the verdict even though full old and new books agree. The #111 check rejects a wrong ID without writing any part of the basket. The independent [identity review](overnight-identity-resolution/README.md) verified 13 scoring rows for Trey Smack but preserved the original import and prices.
+The native browser also verified an exact four-asset case where a partial price refresh reverses the verdict even though full old and new books agree. The #111 check rejects a wrong ID without writing any part of the basket. The independent [identity review](overnight-identity-resolution/README.md) verified 13 scoring rows for Trey Smack and 12 for Keldric Faulk after resolving one tackle-definition conflict, but preserved the original import and prices.
 
 The [joint named-case replay](overnight-named-book/README.md) verifies Bryce, Jefferson and Pittman together with all other quotes unchanged; Trotter is a separate conditional arm. The [historical linebacker return check](overnight-lb-return/README.md) offers an independent reason not to price relief snaps as permanent: mean usage fell from 84% to 33% across 19 broader historical episodes once the regular returned. These are descriptive cases, not a personal probability for Trotter.
 
 One separate [provisional-price audit](overnight-prior-retirement/README.md) found an unusually clear relative error: Malachi Fields is 1,004 and Deion Burks 1,676 despite Fields outscoring Burks more than threefold even after taking away Fields’ two best games. A budget-neutral native test at 1,510 / 1,170 corrected that order with other prices unchanged. These are review levels, not validated point prices.
 
 The [broad order audit](overnight-rank-inversions/README.md) found 84 close, same-position rank flips. Both internal point models favored the new order in 69, the old order in 10, and split in 5. That clarifies where the bulk proposal needs pair-by-pair review; it isn't an external out-of-sample result.
+
+A separate [time-ordered role forecast](overnight-role-persistence/README.md) improved next-game and next-three snap probability in 2024 and 2025 using actual usage only. That supports further validation of a short-term workload cue, not a dynasty-price adjustment.
 
 ## Next approval
 
