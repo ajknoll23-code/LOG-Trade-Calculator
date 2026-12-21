@@ -2,6 +2,8 @@
 const assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..');
+const snaps={schema:1,season:2026,full_week:14,latest_week:15,latest_games:3,expected_latest_games:16,
+ verified_games:211,through_game:'2026-12-20T01:20:00Z',snaps_sha256:'a'.repeat(64),rows:{'4984':[15,'BUF',61,0,0]}};
 const suff={'.html':'text/html','.json':'application/json','.js':'text/javascript','.css':'text/css'};
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
@@ -15,6 +17,7 @@ const suff={'.html':'text/html','.json':'application/json','.js':'text/javascrip
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());requests.push(u.hostname);
     if(u.hostname!=='calculator.test')return route.abort();
+    if(u.pathname==='/data/trade_last_snaps_2026.json')return route.fulfill({json:snaps});
     const file=path.resolve(root,'.'+u.pathname);
     if(!file.startsWith(root+'/')||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.abort();
     return route.fulfill({contentType:suff[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});
@@ -34,11 +37,18 @@ const suff={'.html':'text/html','.json':'application/json','.js':'text/javascrip
     assert.match(await hill.textContent(),/Outside market ranks lower/);
     assert.equal(await hill.locator('[data-trade-market-check] a').count(),2);
    }
+   const last=page.locator('#sidesWrap .asset-row').filter({hasText:'Josh Allen'}).locator('[data-trade-last-snaps]');
+   await last.waitFor();
+   await last.locator('summary').click();
+   assert.match(await last.innerText(),/Last verified snaps: W15 · BUF/i);
+   assert.match(await last.innerText(),/61 offense/);
+   assert.match(await last.innerText(),/3 of 16 Week 15 games verified/);
+   assert.equal(await hill.locator('[data-trade-last-snaps]').count(),0);
    assert(!requests.includes('fantasycalc.com')&&!requests.includes('statchasers.com'));
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(errs,[]);
    await page.close();
   }
  }finally{await browser.close();}
- console.log('Market context: real Add Player controls, exact FV, both sources, expiry, mobile and desktop verified.');
+ console.log('Trade card evidence: real Add Player controls, exact FV, both market sources, expiry, exact game participation, mobile and desktop verified.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
