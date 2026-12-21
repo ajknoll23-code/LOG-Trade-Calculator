@@ -32,6 +32,8 @@ try{
   });
   const protectedState=()=>p.evaluate(()=>JSON.stringify({v:tradeVerdictTotals(),state,stored:{...localStorage}}));
   const before=await protectedState(),button=p.getByRole('button',{name:'Check nearby package cutoffs'});
+  a.match(await p.locator('#packageFallbackEvidence').innerText(),/Legacy bonus outside its tested range/i);
+  a.match(await p.locator('#packageFallbackEvidence').innerText(),/1.00× the single player’s value/);
   await button.click();
   const result=p.locator('#packageNearbyCutoff [role=status]');
   await result.getByText(/Malachi Fields at 1,478 vs\. 1,479 changes the package bonus by 7,395 FV/).waitFor({state:'visible',timeout:4000});
@@ -47,6 +49,7 @@ try{
   await p.evaluate(()=>{state.B=state.B.slice(0,1);renderPackageAdjustment();});
   a.equal(await button.count(),0,'button and stale warning are gone for unsupported trade');
   a.equal(await p.locator('#packageNearbyCutoff').isVisible(),false,'hidden wrapper takes no space');
+  a.equal(await p.locator('#packageFallbackEvidence').isVisible(),false);
   await p.evaluate(()=>{state.B.push({id:'pick-r3',type:'pick',name:'2027 pick',value:1300,pos:''});renderPackageAdjustment();});
   a.equal(await button.count(),0,'player-pick trade gets no warning');
   a.deepEqual(errs,[]);

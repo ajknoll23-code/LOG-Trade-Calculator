@@ -99,5 +99,34 @@
     container.hidden = false;
     container.replaceChildren(button,result);
   }
-  return {supports,nearestCutoff,render};
+  // Historical V4 catalog nominal ratio grid [1.75,2.15]. Its public
+  // Python generator allows ±0.035, used here as an advisory buffer only.
+  function outsideLegacyScope(assessment) {
+    if (!assessment || assessment.size3Source !== 'V4' || !(assessment.targetFv > 0)) return null;
+    const ratio = assessment.meaningfulPackageFv / assessment.targetFv;
+    if (!Number.isFinite(ratio) || ratio <= 0) return null;
+    return ratio < 1.715 - 1e-12 || ratio > 2.185 + 1e-12 ? ratio : null;
+  }
+  function renderEvidence(container, assessment) {
+    if (!container) return;
+    const ratio = outsideLegacyScope(assessment);
+    if (ratio === null) {
+      if (!container.hidden) container.replaceChildren();
+      container.hidden = true;
+      delete container.dataset.currentRatio;
+      return;
+    }
+    const printed = ratio.toFixed(2);
+    if (!container.hidden && container.dataset.currentRatio === printed) return;
+    const doc = container.ownerDocument, title = doc.createElement('div'), copy = doc.createElement('div');
+    title.className = 'package-adjustment-warning-title';
+    title.textContent = 'Legacy bonus outside its tested range';
+    copy.className = 'package-adjustment-warning-copy';
+    copy.textContent = 'The package totals ' + printed +
+      '× the single player’s value. This fallback was tested around 1.75–2.15×. Compare the raw totals before relying on this verdict.';
+    container.replaceChildren(title,copy);
+    container.dataset.currentRatio = printed;
+    container.hidden = false;
+  }
+  return {supports,nearestCutoff,outsideLegacyScope,render,renderEvidence};
 });
