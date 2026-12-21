@@ -199,6 +199,16 @@ def live_js_values():
         _extract_function(text, "rbMonotoneAgeAnchor"),
         _extract_function(text, "rbContinuousAgeMultiplier"),
         _extract_function(text, "effectiveAgeMultiplier"),
+        (_extract_const_object(text, "LOG_NUMERIC_CARRYFORWARDS_V1")
+         if "const LOG_NUMERIC_CARRYFORWARDS_V1 =" in text else ""),
+        (_extract_const_object(text, "LOG_NUMERIC_PRIOR_SUCCESSORS_V1")
+         if "const LOG_NUMERIC_PRIOR_SUCCESSORS_V1 =" in text else ""),
+        (re.search(r"const LOG_NUMERIC_PRIORS_AS_OF = '[^']+';", text).group(0)
+         if "const LOG_NUMERIC_PRIORS_AS_OF =" in text else ""),
+        (_extract_function(text, "quotePricePriorRetired")
+         if "function quotePricePriorRetired(" in text else ""),
+        (_extract_function(text, "quotePriceInputs")
+         if "function quotePriceInputs(" in text else ""),
         _extract_function(text, "playerValue"),
         r"""
 // QA21 prices affect three approved QBs, including players outside the
@@ -225,9 +235,10 @@ for (const [key, expected] of Object.entries(__qa21Expected)) {
 
 const __rows = {};
 for (const [key, info] of Object.entries(PLAYER_DB)) {
-  const rm = productionMultiplier(key, info.role);
+  const input = typeof quotePriceInputs === 'function' ? quotePriceInputs(key, info.pos, info.age, info.role) : null;
+  const rm = input ? input.production : productionMultiplier(key, info.role);
   const rawRm = Object.prototype.hasOwnProperty.call(PROD_MULT, key) ? PROD_MULT[key] : null;
-  const am = effectiveAgeMultiplier(info.pos, info.age, info.role, key, rm, rawRm);
+  const am = effectiveAgeMultiplier(info.pos, info.age, input ? input.curveRole : info.role, key, rm, rawRm);
   __rows[key] = {
     value: playerValue(info.pos, info.age, info.role, key),
     prod_mult: rm,
@@ -407,6 +418,8 @@ def check_trade_roster_and_feed_recovery():
 
 
 def check_trade_build_and_quote_diagnostics():
+    subprocess.run([sys.executable, str(SCRIPT_DIR / "test_numeric_prior_manifest.py")],
+                   cwd=REPO_ROOT, check=True)
     tests = (
         "trade_diagnostics_display.test.cjs",
         "trade_feed_timeout.test.cjs",
@@ -416,6 +429,7 @@ def check_trade_build_and_quote_diagnostics():
         "trade_add_feedback.test.cjs",
         "trade_evidence_missing_numbers.test.cjs",
         "trade_roster_numeric_inputs.test.cjs",
+        "trade_role_independent_priors.test.cjs",
     )
     subprocess.run(
         ["node", "--test", *(str(SCRIPT_DIR / name) for name in tests)],

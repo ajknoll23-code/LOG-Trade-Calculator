@@ -68,11 +68,12 @@ function replay(root, day, at=null) {
       const rows = Object.entries(PLAYER_DB).map(([key,p]) => {
         const anchor = p.pos === 'QB' && Object.hasOwn(quarterback,key) ? quarterback[key] : universal[key] ?? null;
         const raw = Object.hasOwn(PROD_MULT,key) ? PROD_MULT[key] : null;
-        const prod = productionMultiplier(key, p.role);
+        const priced = typeof quotePriceInputs === 'function' ? quotePriceInputs(key,p.pos,p.age,p.role) : null;
+        const prod = priced ? priced.production : productionMultiplier(key, p.role);
         const id = p.fv_age_sleeper_id || tradeQuoteStaticProofId(key,p.pos) || null;
         return {key,id,pos:p.pos,fv:playerValueByKey(key),age:p.age,role:p.role,raw,
           positionWeight:POSITION_WEIGHT[p.pos],birthDate:p.birth_date ?? null,
-          ageMultiplier:effectiveAgeMultiplier(p.pos,p.age,p.role,key,prod,raw),
+          ageMultiplier:effectiveAgeMultiplier(p.pos,p.age,priced ? priced.curveRole : p.role,key,prod,raw),
           productionMultiplier:prod,anchor,runtimeOnly:p.runtimeSyncedOnly === true};
       });
       JSON.stringify({rows,ownerPolicy});
