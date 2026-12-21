@@ -17,3 +17,5 @@ The 77-price [Week 14 test board](W14_REPRICE_DEC21.md) remains research, not a 
 ## Next approval
 
 Approve the **no-reprice build** first if the usage and guardrail changes look right. Keep numeric candidates in review until the Week 15 refresh has a complete slate and we can show what the new results actually change. The initial [Week 15 preflight](overnight-week15-guard/WEEK15_PARTIAL_PREFLIGHT_DEC21.json) found 15/16 final scores and incomplete PFR snaps, so it did not alter the W14 draft. The named Bryce (32.70) and Trotter (22.25 while Baun was still out) official W15 points support inspecting their cases, not sneaking a partial extra game into the model.
+
+**Optional package-warning draft:** [#112](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/112) tests exact safe-range cutoff examples the corners miss. It changes only the sensitivity evidence shown to the user, not the production verdict, premium, or prices. [Proof and limits](overnight-package-proof/README.md).
