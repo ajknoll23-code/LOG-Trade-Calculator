@@ -291,6 +291,19 @@ function compare(before,after,snapshots,day,allowed) {
     boards:summary,ownerPolicy,trouble,warnings,market:{status:market.coverage.length?'compared':'not supplied',...market}};
 }
 
+function parseDatedReview(doc, day, at, now=new Date()) {
+  // Keep historic date-only review arrays at midnight. An explicit receipt
+  // can use the exact, settled UTC epoch where its new input became valid.
+  if (Array.isArray(doc)) return {rows:doc,at};
+  assert.ok(doc && Object.keys(doc).sort().join(',')==='records,replay_at,schema_version' &&
+    doc.schema_version===2 && Array.isArray(doc.records) && typeof doc.replay_at==='string',
+    'Invalid timestamped quote review receipt');
+  const epoch=quoteAuditClock(day,doc.replay_at);
+  assert.ok(Number.isFinite(now.getTime()) && epoch<=now,'Quote review receipt is future-dated');
+  if(at!=null) assert.equal(quoteAuditClock(day,at).toISOString(),epoch.toISOString(),'Conflicting quote review clocks');
+  return {rows:doc.records,at:doc.replay_at};
+}
+
 function main(argv) {
   const paths = {market:[]}, known = new Set(['base','candidate','as-of','at','review','out','market']);
   for(let i=0;i<argv.length;i+=2){
@@ -301,7 +314,9 @@ function main(argv) {
   assert.ok(paths.base && paths.candidate && paths['as-of'], 'Use --base DIR --candidate DIR --as-of YYYY-MM-DD');
   const allowed = new Set();
   if(paths.review){
-    for(const row of read(paths.review)){
+    const review=parseDatedReview(read(paths.review),paths['as-of'],paths.at);
+    paths.at=review.at;
+    for(const row of review.rows){
       assert.ok(typeof row.signature==='string' && typeof row.reason==='string' && row.reason.trim().length>=12,
         'Review requires exact signature and a written reason');
       assert.ok(!allowed.has(row.signature), 'Duplicate review record');
@@ -320,4 +335,4 @@ function main(argv) {
   if(report.trouble.length) process.exitCode=1;
 }
 if(require.main===module) main(process.argv.slice(2));
-module.exports={replay,compare,marketAudit,rank,birthdayInputAudit,quoteAuditClock};
+module.exports={replay,compare,marketAudit,rank,birthdayInputAudit,quoteAuditClock,parseDatedReview};

@@ -661,10 +661,25 @@ def _check_cal22_current_successor():
     assert len(cfg["player_db"]) == 565
     assert cfg["cal22_keys"] == set(release["frozen_keys"])
     assert cfg["role_mult"]["Speculative"] == 0.22
+    measured_successors = []
     for key in release["frozen_keys"]:
         assert key in cfg["player_db"] and cfg["player_db"][key]["role"] == "Speculative", key
         assert key in cfg["no_real_history"], key
-        assert cfg["prod_mult"][key] == 0.15, key
+        raw = cfg["prod_mult"][key]
+        if raw != 0.15:
+            # Preserve the historical cohort and all original probes. A
+            # contemporary measured input requires its exact sealed successor
+            # file, rather than dropping the old player or relaxing the floor.
+            from test_numeric_prior_manifest import verify
+            verify(REPO_ROOT, cfg)
+            receipt = cfg["numeric_price_successors"].get(key)
+            assert receipt and receipt["observedRaw"] == raw, key
+            assert snapshot_values._numeric_prior_retired(
+                cfg["numeric_price_carryforwards"][key], receipt,
+                cfg["player_db"][key]["pos"], raw, cfg
+            ), key
+            assert raw > 0.15, key
+            measured_successors.append(key)
 
     # A no-drift test on CURRENT live code, including any later approved FV
     # anchors: strip exactly the CAL22 guard, compare all current price outputs.
@@ -700,7 +715,7 @@ def _check_cal22_current_successor():
 
     print("PASS CAL22 current successor: 48 preserved keys; 565/565 no-FV-drift; "
           "528 monotonicity probes; historical one-time SHA unchanged")
-    return {"status": "PASS", "guard_keys": 48, "current_fv_changes": 0}
+    return {"status": "PASS", "guard_keys": 48, "current_fv_changes": 0, "measured_successors": measured_successors}
 
 
 def check_deployed_idp_v1_invariants():

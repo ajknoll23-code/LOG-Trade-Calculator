@@ -71,7 +71,11 @@ For intentional changes, save a dated review file at
 `scripts/validation/trade_release_gate/reviews/YYYY-MM-DD.json` and include
 it in the same PR for review. CI uses its UTC run timestamp unless the PR changed
 one dated review file, in which case both boards are pinned to that
-review date. The file is a list of objects with an exact `signature` from
+review date. Legacy files use a midnight UTC replay. A schema-2 file may
+provide an explicit settled `replay_at` on that UTC date, with `records`
+containing the same exact sign-offs. Future or conflicting timestamps fail;
+this is for observed inputs that were not valid before midnight.
+Each record includes an exact `signature` from
 the report and a written `reason` for each sign-off. Sign-offs cannot
 suppress invalid quotes, new duplicate IDs, or runtime floor-provenance errors. They approve only the
 exact before/after pair and board, not a player or a broad price change.
