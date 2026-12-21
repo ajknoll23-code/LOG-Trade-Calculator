@@ -102,6 +102,7 @@
         select.value=snapshot.teams.has(old)?old:'';
       }
       weekData=core.projections(await request(core.weeklyProjectionURL(config.season,target),ctl.signal),config,target);
+      for(const p of weekData.scores.values())names.set(p.id,p.name);
       loadedAt=Date.now();
       clear('Week '+target+' projections loaded. Choose two teams and the players going each way.');
       refreshTimer=setTimeout(()=>{weekData=null;compare.disabled=true;clear('Lineup inputs are more than 15 minutes old. Refresh to compare.');},15*60000+50);
@@ -112,8 +113,15 @@
       compare.disabled=!weekData||(!sent.A.size&&!sent.B.size);
     }
   }
-  function showTeam(id,r){
+  function cutText(r){
+    return r.cuts?r.cuts+' required '+(r.cuts===1?'cut':'cuts')+' · '+r.afterSize+'/'+r.cap+' active spots before IR/taxi moves.':'No cut required · '+r.afterSize+'/'+r.cap+' active spots.';
+  }
+  function showTeam(id,r,missing){
     const box=el('section');box.className='log-impact-team';
+    if(missing){
+      box.append(el('h3',teamName(id)),el('p','Starter changes and points withheld.'),el('p',cutText(r)));
+      return box;
+    }
     const delta=window.LOGLineupCore.projectedDelta(r,config.slots.length);
     box.append(el('h3',teamName(id)),el('p',delta===null?
       'No complete points comparison: '+r.before.filled+'/'+config.slots.length+' starter slots projected before; '+r.after.filled+'/'+config.slots.length+' after.':
@@ -121,7 +129,7 @@
     const b=r.before.starters.filter(Boolean),a=r.after.starters.filter(Boolean);
     const change=(left,right)=>left.filter(p=>!right.some(q=>q.id===p.id)).map(p=>p.name+(p.questionable?' (Q)':'')).join(', ');
     box.append(el('p','Into lineup: '+(change(a,b)||'None')),el('p','Out of lineup: '+(change(b,a)||'None')),
-      el('p',r.cuts?r.cuts+' required '+(r.cuts===1?'cut':'cuts')+' · '+r.afterSize+'/'+r.cap+' active spots before IR/taxi moves.':'No cut required · '+r.afterSize+'/'+r.cap+' active spots.'));
+      el('p',cutText(r)));
     if(r.before.missing||r.after.missing)box.append(el('p',r.before.missing+' before / '+r.after.missing+' after without a usable projection (bye, unavailable, or missing).'));
     const details=el('details');details.append(el('summary','See all starter slots'));
     const slots=el('ul');const ptext=p=>p?p.name+(p.questionable?' (Q)':'')+' · '+p.total.toFixed(1):'No eligible projection';
@@ -139,8 +147,10 @@
     try{
       const left=core.scenario(snapshot.teams.get(a),A,B,config,weekData.scores);
       const right=core.scenario(snapshot.teams.get(b),B,A,config,weekData.scores);
-      clear('Week '+week.value+' · Sleeper projections, partial LOG scoring. No roster changes are made.');
-      result.append(showTeam(a,left),showTeam(b,right));
+      const uncovered=[...A,...B].filter(id=>!weekData.scores.has(id)).map(name);
+      clear(uncovered.length ? 'Week '+week.value+' · No usable projection for '+uncovered.join(', ')+'. Only roster counts are shown.' :
+        'Week '+week.value+' · Sleeper projections, partial LOG scoring. No roster changes are made.');
+      result.append(showTeam(a,left,uncovered.length),showTeam(b,right,uncovered.length));
     }catch(e){clear(e.message);}
   };
   refresh.onclick=load;week.onchange=load;
