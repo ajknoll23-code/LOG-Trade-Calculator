@@ -23,3 +23,13 @@ On 49,000 seeded native-engine offers, and every original study challenge:
 The lower-risk user-facing fix is [draft #115](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/115), which flags the exact source of the jump without changing a price or verdict. Do not hide the lack of calibration by letting raw arithmetic stand in for a validated consolidation verdict. A replacement should be jointly monotone, show a separate raw total, and earn independent evaluation by package type; until then, avoid a rollout based only on either a hard guard or a smooth taper.
 
 [Python and exact manifest equality](PYTHON_SCOPE_RECEIPT.json) · [Native JS comparisons, including both new edge witnesses](V4_SCOPE_RESULTS.json).
+
+## Why the two-for-one adjustment also needs separate repair
+
+[The V5 evidence file](../package-adjustment-v5/evidence_hardening.md) found the 55/45 and 60/40 cells usable for a controlled overlay; 65/35 and more unequal versions did not qualify. Still, the interpolated current **1.133×** bump at 55/45 introduces an algebraic problem *inside* its supported range, even with no on/off cutoff:
+
+- Holding the smaller asset fixed, moving from about 52.3/47.7 to 55/45 raises the package sum by only about **6.0%**. The legacy multiplier rises **13.3%**, which **lowers** the package score. With Jeanty at 7,035 and a companion at 3,200, raising the larger package asset from **3,511 to 3,512 lowers** its normalized score **4,228.58 → 4,227.73**. This trade remains inside the old scope both times.
+- As long as the 52.3/47.7 anchor is preserved, the 55/45 factor cannot exceed **1.05994×** if improving either player may never hurt the package. If one added FV must also never move the package score by more than one, a piecewise-linear normalized score caps the 55/45 factor around **1.03116×** in the Jeanty example.
+- Two constructed score curves satisfy those requirements on their stated interior domain; the stricter one passes more than 99,000 generated valid one-FV probes. This is a meaningful candidate for the two-piece branch, but it changes predicted direction on 22 of 204 admitted original catalog questions, and is not yet an empirical replacement. Do not extrapolate to 65/35+, nor let a new eligibility cutoff recreate the same problem when crossing into or out of 60/40.
+
+Let (p) be the larger share, (S) the package sum, and let the proposed package score be (S g(p)). Marginals are (g+(1-p)g') and (g-pg'). Enforcing both in ([0,1]) gives an explicit safe interval for the slopes; impose it independently on each linear segment. This proof is for two pieces at a fixed target value inside the admitted composition interval. [Quantitative audit and indicators](V5_INNER_MARGINAL_RESULTS.json).
