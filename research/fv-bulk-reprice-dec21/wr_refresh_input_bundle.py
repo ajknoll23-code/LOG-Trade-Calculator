@@ -16,7 +16,7 @@ def main():
     stamp=datetime.fromisoformat(a.observed_at)
     assert stamp.utcoffset()==timedelta(0)
     first,last,finished=calendar(a.public/'games.csv')
-    assert a.week+1 in first and finished[a.week] and last[a.week]<=stamp, 'Use only a fully finished league-wide checkpoint'
+    assert a.week in first and finished[a.week] and last[a.week]<=stamp, 'Use only a fully finished league-wide checkpoint'
     q=json.loads(a.quotes.read_text())
     assert q['pinned_git_source'] and len(q['verified_player_quotes'])==q['exact_unique_sleeper_id_count']
     f=pd.read_csv(a.forecast)

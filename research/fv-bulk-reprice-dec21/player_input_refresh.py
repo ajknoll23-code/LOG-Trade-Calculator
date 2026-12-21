@@ -59,7 +59,7 @@ def main():
     a=t.parse_args()
     stamp=datetime.fromisoformat(a.observed_at);assert stamp.utcoffset()==timedelta(0)
     first,last,finished=calendar(a.public/'games.csv')
-    assert a.week+1 in first and finished[a.week] and last[a.week]<=stamp,'Batch week is not fully completed'
+    assert a.week in first and finished[a.week] and last[a.week]<=stamp,'Batch week is not fully completed'
     quote=json.loads(a.quotes.read_text())
     tip=subprocess.check_output(['git','rev-parse','HEAD'],cwd=a.repo,text=True).strip()
     assert quote['pinned_git_source']==tip, 'Exact quote identity census pinned to the requested calculator'

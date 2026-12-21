@@ -12,9 +12,9 @@ NON_WR=('RB','TE','DL','LB','DB','WR')
 REFERENCE={'RB':11.19091,'TE':7.25,'DL':10.,'LB':11.04545,'DB':11.04545,'WR':11.19091}
 CAP=.15
 
-def trim_and_shrink(g,other,up,rep,td_factor=.5,stress=.10):
-    p=g.points.to_numpy(dtype=float)-(1-td_factor if up else 0)*g.not_pass_TD_points.to_numpy(dtype=float)
-    pn=other.points.to_numpy(dtype=float)-(1-td_factor if up else 0)*other.not_pass_TD_points.to_numpy(dtype=float)
+def trim_and_shrink(g,other,up,rep,td_factor=.5,stress=.10,variance_col='not_pass_TD_points'):
+    p=g.points.to_numpy(dtype=float)-(1-td_factor if up else 0)*g[variance_col].to_numpy(dtype=float)
+    pn=other.points.to_numpy(dtype=float)-(1-td_factor if up else 0)*other[variance_col].to_numpy(dtype=float)
     p=np.sort(p)
     p=p[:-2] if up else p[2:]
     prior_n=min(len(pn),4)
@@ -23,13 +23,13 @@ def trim_and_shrink(g,other,up,rep,td_factor=.5,stress=.10):
     candidate=float(np.clip(-.10+.75*scored/stressed,.15,1.55))
     return scored,candidate
 
-def bootstrap(g,prior,up,rep,raw,n=3000,seed=21417):
+def bootstrap(g,prior,up,rep,raw,n=3000,seed=21417,variance_col='not_pass_TD_points'):
     early=g[g.week.le(7)]
     late=g[g.week.gt(7)]
     if min(len(early),len(late))<2:return None
     rng=np.random.default_rng(seed)
     def points(x):
-        return x.points.to_numpy(dtype=float)-(0.5 if up else 0)*x.not_pass_TD_points.to_numpy(dtype=float)
+        return x.points.to_numpy(dtype=float)-(0.5 if up else 0)*x[variance_col].to_numpy(dtype=float)
     sample=np.concatenate([rng.choice(points(t),(n,len(t)),replace=True) for t in (early,late)],axis=1)
     sample.sort(axis=1)
     sample=sample[:,:-2] if up else sample[:,2:]
@@ -54,7 +54,12 @@ def raw_ledger(data,y,limit,exact,scoring):
             d=x.get('stats') or {}
             p=sum(d.get(k,0)*v for k,v in scoring.items())
             td=sum(d.get(k,0)*v for k,v in scoring.items() if k.endswith('_td') and k!='pass_td')
-            rows.append({'id':k,'week':w,'team':t,'game_id':sch[2],'points':p,'not_pass_TD_points':td})
+            # Keep solo and assisted tackles intact. Volatile credit is
+            # whatever the exact LOG settings actually score for these plays.
+            major=sum(d.get(k,0)*v for k,v in scoring.items() if k.startswith(('idp_','def_')) and
+                any(tag in k for tag in ('sack','qb_hit','tkl_loss','int','pass_def','fum','_td','safety','blk','pd')))
+            rows.append({'id':k,'week':w,'team':t,'game_id':sch[2],'points':p,
+                         'not_pass_TD_points':td,'major_defense_play_credit':major})
     o=pd.DataFrame(rows).drop_duplicates()
     # Explicitly reject conflicting player-game receipts.
     return o[~o.duplicated(['id','week'],False)].copy()
@@ -63,6 +68,7 @@ def main():
     p=ArgumentParser()
     for k in ('data','board','scoring','positions_review','base_raw','out'):p.add_argument(k,type=Path)
     p.add_argument('--runtime-floor-only',action='store_true')
+    p.add_argument('--heavy-defensive-stress',action='store_true')
     a=p.parse_args()
     bundle=json.loads(a.board.read_text()); assert bundle['through_completed_week']==14
     eligible={r['sleeper_id']:r for r in bundle['football_inputs'] if r['LOG_position'] in NON_WR}
@@ -111,18 +117,19 @@ def main():
         units='offense_snaps' if pos in ('RB','TE') else 'defense_snaps'
         def pool(y):
             s=snap[y][snap[y].pfr_player_id.eq(narrow[key])&snap[y][units].gt(0)]
-            if not len(s):return s.iloc[:0].assign(points=[],not_pass_TD_points=[])
+            if not len(s):return s.iloc[:0].assign(points=[],not_pass_TD_points=[],major_defense_play_credit=[])
             gg=s[['week','team','game_id',units]].merge(raw[y][raw[y].id.eq(key)],validate='one_to_one',on=['week','team','game_id'])
             return gg if len(gg)==len(s) else gg.iloc[:0]
         recent=pool(2026);old=pool(2025)
         if len(recent)<8 or recent.week.gt(10).sum()<3:continue
         rep=REFERENCE[pos];up=bool(up)
+        discount='major_defense_play_credit' if a.heavy_defensive_stress and pos in ('DL','LB','DB') else 'not_pass_TD_points'
         values={}
         for name,adjust in [('adverse10',.10),('adverse20',.20)]:
-            ppg,z=trim_and_shrink(recent,old,up,rep,stress=adjust)
+            ppg,z=trim_and_shrink(recent,old,up,rep,stress=adjust,variance_col=discount)
             values[name]={'shadow_ppg':round(ppg,4),'raw_target':round(z,7),
                           'direction_holds':bool((z-measured_baseline)*(1 if up else -1)>0)}
-        score=bootstrap(recent,old,up,rep,measured_baseline)
+        score=bootstrap(recent,old,up,rep,measured_baseline,variance_col=discount)
         candidate=values['adverse10']['raw_target']
         new=measured_baseline+float(np.clip((candidate-measured_baseline)/3,-CAP*measured_baseline,CAP*measured_baseline))
         quote=int(round((new/measured_baseline)*prim['fv']))
@@ -133,7 +140,7 @@ def main():
           'estimated_if_production_only_at_most_15pct':quote,'raw_input_shadow':round(new,7),
           'retained_after_adverse_checks':better,'bootstrap_signed_fraction':score,'stress':values})
     res.sort(key=lambda x:(x['LOG_pos'],not x['retained_after_adverse_checks'],-abs(x['estimated_if_production_only_at_most_15pct']-x['quote'])))
-    a.out.write_text(json.dumps({'status':'directional_review_not_prices','positions':NON_WR,
+    a.out.write_text(json.dumps({'status':'directional_review_not_prices','positions':NON_WR,'heavy_defensive_stress':a.heavy_defensive_stress,
       'why_not_QB':'Previously deployed public position replacement constants did not supply a QB input; leave QB on separate scoring and starting-role assessment.',
       'reference_from_older_release':REFERENCE,'floor_diagnostic':a.runtime_floor_only,
        'canonical_runtime_floor_rows_all_positions':raw_floor_count,'screened_cases_count':len(cases),'cases':res},indent=2,allow_nan=False)+'\n')
