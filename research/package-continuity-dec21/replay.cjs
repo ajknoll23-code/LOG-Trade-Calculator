@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),a=require('node:assert/strict');
 const {modes,assetTotals}=require('./challengers.cjs');
-const [root,book,output]=process.argv.slice(2), q=JSON.parse(fs.readFileSync(book)).verified_player_quotes;
+const [root,book,output,proposals]=process.argv.slice(2), q=JSON.parse(fs.readFileSync(book)).verified_player_quotes;
 const raw=Object.values(q);
 const rows=raw.map(x=>({id:String(x.id??x.sleeper_id),name:x.key??x.name,key:x.key??x.name,playerKey:x.key??x.name,type:'player',pos:x.pos,value:x.fv}));
 a.equal(rows.length,653);a.equal(new Set(rows.map(x=>x.id)).size,653);
@@ -33,6 +33,8 @@ const model=(left,right)=>Object.fromEntries([
 const defaultStat=()=>({n:0,not_same_as_live_label:0,max_margin_change_for_one_fv:0,own_gain_made_side_worse:0,extra_asset_made_side_worse:0,max_haircut_fraction:0,max_equivalent_bonus:0,one_for_one_failure:0,mirror_failure:0,pick_marginal_failure:0});
 const results={},details={};
 const seen={};
+const compare=proposals?JSON.parse(fs.readFileSync(proposals)):null;
+const priceStress={};
 function offer(f,A,B){
  const ids=[...A,...B].map(x=>x.id);
  if(new Set(ids).size!==ids.length)return false;
@@ -50,6 +52,20 @@ function check(f,A,B){
  const raised=B.map((x,i)=>i===target?make(x,x.value+1):x);
  const u=model(A,raised), extra=choose(rows);
  const v=model(A,[...B,{...extra,id:'unowned-probe'}]), newPick=choose(picks), k=model(A,[...B,newPick]);
+ if(compare){
+  for(const [scenario,quotes] of Object.entries(compare)){
+   const f0=((priceStress[f]??={})[scenario]??={});
+   const changed=(side)=>side.map(x=>x.type==='player'&&quotes[x.id]!==undefined?make(x,quotes[x.id]):x);
+   const nA=changed(A), nB=changed(B), n=model(nA,nB), before=delta(raw), after=delta(assetTotals(nA,nB,'raw'));
+   for(const m of labels){
+    const r=f0[m]??={n:0,verdict_changed:0,winner_reversed_without_raw_reversal:0,max_margin_move:0};
+    r.n++;r.verdict_changed+=+(h.label(...base[m])!==h.label(...n[m]));
+    const x=delta(base[m]),y=delta(n[m]);
+    r.winner_reversed_without_raw_reversal+=+(Math.sign(x)*Math.sign(y)===-1&&Math.sign(before)*Math.sign(after)===1);
+    r.max_margin_move=Math.max(r.max_margin_move,Math.abs(y-x));
+   }
+  }
+ }
  for(const m of labels){
   const r=((results[f]??={})[m]??=defaultStat()); r.n++;
   const x=base[m], y=u[m];
@@ -95,10 +111,10 @@ for(let v=800;v<=1900;v++){
  if(sweep.prev)for(const [m,x] of Object.entries(current)){
   const d=delta(x)-delta(sweep.prev[m]);const old=(sweep.modes??={})[m]??={max_absolute_step:0,wrong_direction_steps:0,threshold_witness:null};
   if(Math.abs(d)>old.max_absolute_step){old.max_absolute_step=Math.abs(d);old.threshold_witness={from:v-1,to:v,before:sweep.prev[m],after:x};}
-  old.wrong_direction_steps+=+(d>1e-7);
+  if(d>1e-7){old.wrong_direction_steps++;old.wrong_direction_witness??={from:v-1,to:v,before:sweep.prev[m],after:x};}
  }
  sweep.prev=current;
 }
 delete sweep.prev;
-const o={note:'All alternative weights are research only; model player and pick values remained frozen.',seed:1262719,n:48000,rows:rows.length,pick_tiers:picks.length,results,jeanty:j,jeanty_fields_sweep:sweep};
+const o={note:'All alternative weights are research only; model player and pick values remained frozen.',seed:1262719,n:48000,rows:rows.length,pick_tiers:picks.length,results,jeanty:j,jeanty_fields_sweep:sweep,price_spike_stress:priceStress};
 fs.writeFileSync(output,JSON.stringify(o,null,2)+'\n');
