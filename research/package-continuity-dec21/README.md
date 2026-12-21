@@ -56,3 +56,5 @@ The warning-only candidate is separately staged in [draft #115](https://github.c
 - [Comparable public calculator case](DEALER_GIBBS_OBSERVED.md) and [Week 15 interim refresh](WEEK15_PARTIAL_PRICE_CHECK.md): the same asset names do not imply the same raw values or league format; all 15 finalized games have verified snap coverage, but the week is not complete.
 - [Archival quote source audit](ARCHIVE_QUOTE_SOURCE_AUDIT.md): the existing static-center evidence input differs from hydrated prices for 68 exact IDs and lacks 94, on the same revision. The separate strict runtime receipt allows more reliable future validation without rewriting past records.
 - [Negotiation ranges](NEGOTIATION_BOUNDS.md): do not force an answer for unknown pick tiers, and do not mistake a continuous score for a smooth “even up” ask.
+
+- [Historical Pages reconstruction](HISTORICAL_PAGES_REPLAY.md): immutable build custody recovers old runtime quote differences for research, never as prospective data.
