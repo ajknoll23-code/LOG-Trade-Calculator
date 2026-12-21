@@ -45,8 +45,12 @@ for(const scope of ['personal','league']){
   expect(merge(scope,real,time*1000).age,31); // Milliseconds misrepresented as seconds.
   expect(merge(scope,real,Date.parse('2027-12-16')/1000).age,31); // Future timestamp.
   expect(merge(scope,{...real,player_id:'99999'},time).age,31);
-  expect(merge(scope,{...real,birth_date:'1994-02-30'},time).age,31);
-  expect(merge(scope,{...real,birth_date:'1995-03-01'},time).age,31);
+  // For the exact reviewed identity, conflicting DOB now preserves the
+  // independent verified date instead of opening the integer-age fallback.
+  expect(merge(scope,{...real,birth_date:'1994-02-30'},time).age,32);
+  expect(PLAYER_DB[key].birth_date,'1994-03-01');
+  expect(merge(scope,{...real,birth_date:'1995-03-01'},time).age,32);
+  expect(PLAYER_DB[key].birth_date,'1994-03-01');
   expect(merge(scope,{...real,position:'RB'},time).age,31);
   const other={...real,name:'Fixture Other',player_id:'99999'};
   merge(scope,other,time);
@@ -71,7 +75,7 @@ for(const [k,name,id,pos,inputPos,dob,verifiedAge] of cases){
   expect(resolveSyncedRosterAge(dated,k,baseline,time),verifiedAge);
   expect(resolveSyncedRosterAge({...dated,player_id:'1234567890'},k,baseline,time),stale);
   expect(resolveSyncedRosterAge({...dated,name:'Unreviewed Alias'},k,baseline,time),stale);
-  expect(resolveSyncedRosterAge({...dated,birth_date:'2000-06-03'},k,baseline,time),stale);
+  expect(resolveSyncedRosterAge({...dated,birth_date:'2000-06-03'},k,baseline,time),verifiedAge);
   expect(resolveSyncedRosterAge(dated,k,baseline,undefined),stale);
 }
 Date.now=clock;
