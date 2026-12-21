@@ -56,3 +56,32 @@ test('shared-name rows require the expected team and position and keep the same 
   }
  }
 });
+
+test('same-name quote rejects contradictory roster identity even when typed name and option agree',()=>{
+ const priorAsset={team:'keep',value:12};
+ for(const [name,id,team,pos] of targets){
+  const conflict=Object.values(cache).find(p=>p.sport==='nfl'&&p.full_name===name&&p.player_id!==id);
+  const f=new Map();
+  const document={getElementById(k){if(!f.has(k))f.set(k,{value:'',innerHTML:'',textContent:'',dataset:{},style:{},setAttribute(){},focus(){}});return f.get(k)}};
+  const got=JSON.parse(vm.runInNewContext(source.slice(0,end)+`
+     render=()=>{};
+     mergeLeagueRosters(league);
+     const key=normalizeName(name);
+     const el=document.getElementById('pname-A');
+     state.B=[priorAsset];
+     PLAYER_DB[key].fv_age_sleeper_id=conflictId;
+     el.value=name;
+     el.dataset.confirmedTradePlayerId=reviewedId;
+     const result=submitTradePlayerQuote('A',false);
+     const unsafeChoice=selectAndAddMatch('A',key);
+     JSON.stringify({result,unsafeChoice,canonical:tradeCollisionChoice(key),A:state.A,B:state.B,tag:document.getElementById('matchTag-A').textContent});
+  `,{name,league,conflictId:conflict.player_id,reviewedId:id,priorAsset,document,URLSearchParams,
+      window:{location:{search:''}},localStorage:{getItem:()=>null},console:{log(){},warn(){}}}));
+  assert.equal(got.result,false);
+  assert.equal(got.unsafeChoice,false);
+  assert.equal(got.canonical,null);
+  assert.equal(got.A.length,0);
+  assert.deepEqual(got.B,[priorAsset]);
+  assert.match(got.tag,/No verified match/);
+ }
+});
