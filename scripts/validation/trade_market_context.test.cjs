@@ -46,3 +46,21 @@ test('removing the advisory leaves FV and package verdict figures identical',()=
  JSON.stringify({A:state.A.map(a=>a.value),B:state.B.map(a=>a.value),verdict:tradeVerdictTotals()});`;
  assert.equal(run(get),run(get,date,false));
 });
+
+test('a genuine elite-tier disagreement can appear even without a 25-percentile gap',()=>{
+ const one=`
+ for(const [name,expected,role] of [['Justin Jefferson',3663,'Starter'],['Joe Burrow',4648,'Elite'],['Brock Purdy',4902,'Elite']]){
+  const key=normalizeName(name),p=PLAYER_DB[key];
+  addPlayerAsset('A',name,p.pos,p.age,p.role);
+  const a=state.A.at(-1);
+  assert.equal(a.value,expected);
+  assert.equal(a.role,role);
+  assert.match(assetRowHTML('A',a),/Outside market ranks higher \\(tier gap\\)/);
+ }
+ `;
+ run(one,'2026-12-21T01:45:00Z');
+ run(`
+ const p=PLAYER_DB['justin jefferson'];
+ addPlayerAsset('B','Justin Jefferson',p.pos,p.age,p.role);
+ assert.doesNotMatch(assetRowHTML('B',state.B.at(-1)),/data-trade-market-check/);`,'2026-12-21T00:59:00Z');
+});

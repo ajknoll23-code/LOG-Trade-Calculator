@@ -50,13 +50,26 @@
     ["13414", ["kaelon black","RB",881,"higher"]],
     ["13421", ["eli raridon","TE",710,"higher"]],
   ]);
+  const tierStarts=Date.parse('2026-12-21T01:38:54Z');
+  const tiers=new Map([
+    ["3294",["dak prescott","QB",5489,"lower"]],
+    ["8183",["brock purdy","QB",4902,"higher"]],
+    ["6770",["joe burrow","QB",4648,"higher"]],
+    ["11563",["bo nix","QB",5341,"lower"]],
+    ["8151",["kenneth walker","RB",4689,"higher"]],
+    ["12490",["bhayshul tuten","RB",3165,"higher"]],
+    ["8137",["george pickens","WR",5864,"lower"]],
+    ["6794",["justin jefferson","WR",3663,"higher"]],
+    ["11632",["malik nabers","WR",4042,"higher"]],
+  ]);
   function finding(asset,key,now){
     if(!Number.isFinite(now) || now<starts || now>=ends ||
        asset?.type!=='player' || asset.quoteKind!=='canonical' || asset.provisionalRosterFV) return null;
     const id=String(asset.quoteSleeperId||'');
-    const row=rows.get(id);
+    const tier=!rows.has(id) && now>=tierStarts && tiers.has(id);
+    const row=tier?tiers.get(id):rows.get(id);
     if(!row || row[0]!==key || row[1]!==asset.pos || row[2]!==asset.value) return null;
-    return {direction:row[3], label:'Dec 20'};
+    return {direction:row[3], label:'Dec 20',tier};
   }
   if(typeof module==='object' && module.exports) module.exports=finding;
   else if(typeof window==='object') window.logTradeMarketFinding=finding;
