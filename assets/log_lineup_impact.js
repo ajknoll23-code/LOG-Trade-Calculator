@@ -146,7 +146,13 @@
     return out;
   }
 
-  if(typeof module!=='undefined' && module.exports) module.exports={settings,ownership,projections,optimize,scenario,sideTeams,weeklyProjectionURL};
+  const refreshAfterMs=15*60*1000;
+  function projectedDelta(result,slots){
+    if(result.before.filled!==slots || result.after.filled!==slots)return null;
+    return Math.round((result.after.total-result.before.total)*10)/10;
+  }
+  const signedPoints=value=>value==null?'Points unavailable':`${value>0?'+':''}${value.toFixed(1)} projected pts`;
+  if(typeof module!=='undefined' && module.exports) module.exports={settings,ownership,projections,optimize,scenario,sideTeams,weeklyProjectionURL,projectedDelta};
   if(typeof document==='undefined') return;
   const root=document.getElementById('logLineupImpact');
   if(!root) return;
@@ -155,7 +161,35 @@
   const status=root.querySelector('[data-impact-status]');
   const body=root.querySelector('[data-impact-results]');
   const refresh=root.querySelector('[data-impact-refresh]');
-  let input={A:[],B:[],names:{}}, initialized=false, busy=false, token=0;
+  let input={A:[],B:[],names:{}}, initialized=false, busy=false, token=0, checkedAt=null, expiryTimer=null;
+  let lastLoadError=false;
+  const meter=document.querySelector('.meter-wrap');
+  const preview=meter ? document.createElement('section') : null;
+  let previewText, previewButton, previewRows;
+  if(preview){
+    preview.className='log-impact-preview';
+    preview.hidden=true;
+    preview.setAttribute('aria-label','Lineup Impact');
+    previewText=document.createElement('p');
+    previewText.setAttribute('role','status');
+    previewRows=document.createElement('ul');
+    previewButton=document.createElement('button');
+    previewButton.type='button';
+    previewButton.className='tab-btn';
+    previewButton.setAttribute('aria-controls','logLineupImpact');
+    previewButton.textContent='Check lineup impact';
+    preview.append(previewText,previewRows,previewButton);
+    meter.append(preview);
+    previewButton.addEventListener('click',()=>{
+      root.open=true;
+      if(!initialized || !baseline || Date.now()-checkedAt>=refreshAfterMs){
+        initialized=true;
+        if(!busy)load(!checkedAt && !week.value);
+      }
+      root.scrollIntoView({block:'nearest'});
+      root.querySelector('summary')?.focus({preventScroll:true});
+    });
+  }
   let config=null, snapshot=null, baseline=null;
   let dataKey='', renderedKey='';
   let benchQuotes=()=>[];
@@ -186,8 +220,8 @@
     const card=node('section',undefined,'log-impact-team');
     card.append(node('h4',`Side ${side} · ${teamName(id)}`));
     const b=result.before,a=result.after;
-    if(b.filled===config.slots.length&&a.filled===config.slots.length){
-      const d=Math.round((a.total-b.total)*10)/10;
+    const d=projectedDelta(result,config.slots.length);
+    if(d!==null){
       card.append(node('p',`${d>0?'+':''}${d.toFixed(1)} partial projected LOG pts`,'log-impact-total'));
       card.append(node('p',`${b.total.toFixed(1)} before → ${a.total.toFixed(1)} after`));
     }else{
@@ -217,35 +251,78 @@
     config.slots.forEach((s,i)=>list.append(node('li',`${s.code}: ${playerText(b.starters[i])} → ${playerText(a.starters[i])}`)));
     details.append(list); card.append(details); body.append(card);
   }
+  function updatePreview(message,results=null){
+    if(!preview)return;
+    preview.hidden=!(input.tradeComplete ?? (input.A.length>0 && input.B.length>0)) || (!input.A.length&&!input.B.length);
+    if(preview.hidden){
+      previewText.textContent='';
+      previewRows.replaceChildren();
+      return;
+    }
+    previewButton.disabled=busy;
+    previewButton.textContent=busy?'Checking…':(results?'Lineup details':'Check lineup impact');
+    preview.setAttribute('aria-busy',String(busy));
+    previewText.textContent=message;
+    previewRows.replaceChildren();
+    if(results)for(const side of ['A','B']){
+      const result=results[side],d=projectedDelta(result,config.slots.length);
+      const cuts=result.cuts?result.cuts+' '+(result.cuts===1?'cut':'cuts')+' required':'No cut';
+      previewRows.append(node('li',`Side ${side}: ${signedPoints(d)} · ${cuts}`));
+    }
+  }
   function render(){
-    if(!root.open) return;
+    if(!initialized){
+      updatePreview('Weekly lineup projections · separate from the trade verdict.');
+      return;
+    }
+    if(busy){updatePreview('Checking Sleeper rosters and projections…');return;}
+    if(!baseline || !snapshot){
+      updatePreview(lastLoadError?'Lineup projections unavailable. Try again.':'Weekly lineup projections · separate from the trade verdict.');
+      return;
+    }
+    if(!Number.isFinite(checkedAt) || Date.now()-checkedAt>=refreshAfterMs){
+      status.textContent='Lineup data is more than 15 minutes old. Refresh before using it.';
+      body.replaceChildren();
+      updatePreview('Lineup data is more than 15 minutes old. Refresh to compare.');
+      return;
+    }
     syncOptions();
     const key=JSON.stringify([dataKey,input,selects.A.value,selects.B.value]);
-    if(key===renderedKey || busy || !baseline || !snapshot) return;
+    if(key===renderedKey)return;
     renderedKey=key;
     body.replaceChildren();
     if(!input.A.length&&!input.B.length){
       status.textContent='Add a rostered player to compare both teams. Picks do not add weekly points or fill a roster spot.';
+      updatePreview('');
       return;
     }
     try{
       const match=sideTeams(snapshot,input,{A:selects.A.value,B:selects.B.value});
       if(!match.A||!match.B){
         status.textContent=`Choose the LOG team on Side ${match.A?'B':'A'} to see both lineups.`;
+        updatePreview(status.textContent);
         return;
       }
+      const results={};
       for(const side of ['A','B']){
         const other=side==='A'?'B':'A';
-        showTeam(side,match[side],scenario(snapshot.teams.get(match[side]),input[side].map(p=>p.id),
-          input[other].map(p=>p.id),config,baseline.scores));
+        results[side]=scenario(snapshot.teams.get(match[side]),input[side].map(p=>p.id),
+          input[other].map(p=>p.id),config,baseline.scores);
       }
+      for(const side of ['A','B'])showTeam(side,match[side],results[side]);
       status.textContent=`Week ${week.value} · Sleeper projections · partial LOG scoring${baseline.newest?' · newest provider update '+new Date(baseline.newest).toLocaleString():''}`;
-    }catch(err){status.textContent=err.message;}
+      updatePreview(`Week ${week.value} lineup impact · partial LOG scoring`,results);
+    }catch(err){
+      body.replaceChildren();
+      status.textContent=err.message;
+      updatePreview('Lineup comparison unavailable. Open for details.');
+    }
   }
   async function load(useCurrentWeek=false){
     const revision=++token, ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),16000);
-    busy=true;refresh.disabled=true;week.disabled=true;
+    busy=true;lastLoadError=false;refresh.disabled=true;week.disabled=true;
     baseline=null;body.replaceChildren();status.textContent='Checking Sleeper rosters and projections…';
+    render();
     try{
       let [league, rosters, nfl]=await Promise.all([
         wait(`${api}/league/${leagueId}`,ctl.signal),wait(`${api}/league/${leagueId}/rosters`,ctl.signal),
@@ -265,8 +342,14 @@
       const projected=projections(await wait(weeklyProjectionURL(checked.season,target).toString(),ctl.signal),checked,target);
       if(revision!==token)return;
       config=checked;snapshot=owned;baseline=projected;dataKey=String(revision);
+      checkedAt=Date.now();
+      clearTimeout(expiryTimer);
+      expiryTimer=setTimeout(render,refreshAfterMs+10);
     }catch(err){
-      if(revision===token)status.textContent=err.name==='AbortError'?'Sleeper timed out. Try Refresh.':err.message;
+      if(revision===token){
+        lastLoadError=true;
+        status.textContent=err.name==='AbortError'?'Sleeper timed out. Try Refresh.':err.message;
+      }
     }finally{
       clearTimeout(timer);
       if(revision===token){busy=false;refresh.disabled=false;week.disabled=false;render();}
@@ -276,6 +359,7 @@
     if(!root.open)return;
     if(!initialized){initialized=true;load(true);}else render();
   });
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
   week.addEventListener('change',()=>load());
   refresh.addEventListener('click',()=>load());
   for(const select of Object.values(selects)) select.addEventListener('change',render);

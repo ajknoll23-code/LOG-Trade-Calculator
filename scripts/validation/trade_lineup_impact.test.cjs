@@ -93,3 +93,11 @@ test('missing core projection cannot become zero, and inactive status cannot be 
  assert(!r.scores.has('4'));
  assert.throws(()=>projections([{...rec,category:'stats'}],cfg,16),/did not match/);
 });
+
+test('compact summary shows points only when both lineup assignments fill all slots',()=>{
+ const {projectedDelta}=require('../../assets/log_lineup_impact.js');
+ assert.equal(projectedDelta({before:{filled:2,total:10.14},after:{filled:2,total:9.98}},2),-0.2);
+ assert.equal(projectedDelta({before:{filled:2,total:10.0},after:{filled:2,total:10.0}},2),0);
+ assert.equal(projectedDelta({before:{filled:1,total:10.14},after:{filled:2,total:30}},2),null);
+ assert.equal(projectedDelta({before:{filled:2,total:9},after:{filled:0,total:0}},2),null);
+});
