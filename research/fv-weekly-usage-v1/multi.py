@@ -58,7 +58,7 @@ def norm(y):
 def cap_games(y):
     return 16 if y<=2020 else 17
 
-def arrange(date,born,scores,use,shadow=False,weeks=WEEKS):
+def arrange(date,born,scores,use,shadow=False,weeks=WEEKS,current_cut=14):
     cols=('week','points','share','role','second','team','pos')
     to_vector=lambda frame:{k:frame[k].to_numpy() for k in cols}
     cache={y:{i:to_vector(fr) for i,fr in board.items()} for y,board in use.items()}
@@ -66,7 +66,7 @@ def arrange(date,born,scores,use,shadow=False,weeks=WEEKS):
     out=[]
     for y in [*range(2014,2024), *([2026] if shadow else [])]:
         curr=cache[y];old=cache[y-1];older=cache.get(y-2,{})
-        for w in ((14,) if y==2026 else weeks):
+        for w in ((current_cut,) if y==2026 else weeks):
             when=pd.Timestamp(date.loc[(y,w)])
             for i in sorted(old.keys()|curr.keys()):
                 c=curr.get(i,empty)
@@ -112,8 +112,8 @@ def start_prediction(data, origin, checkpoint, position):
             given[f'update_{v}_{t}']=(1-v/100)*fixed+(v/100)*weekly
     return given
 
-def predict(data, years=ORIGINS,weeks=WEEKS):
-    return pd.concat([start_prediction(data,y,w,p) for y in years for w in ((14,) if y==2026 else weeks) for p in POS],
+def predict(data, years=ORIGINS,weeks=WEEKS,current_cut=14):
+    return pd.concat([start_prediction(data,y,w,p) for y in years for w in ((current_cut,) if y==2026 else weeks) for p in POS],
                      ignore_index=True)
 
 def accuracy_for_position(g,weights):
