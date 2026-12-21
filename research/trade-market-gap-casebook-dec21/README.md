@@ -77,3 +77,13 @@ For verified activity, exact PFR snap counts also matched [Sleeper's public week
 | Terrance Ferguson | 1,229 | higher | LAR / IR | W3 LAR | W3 LA · 22 offense, 1 ST |
 
 \* Daniel Jones: game corroborated, snap count is from PFR only. W15 has partial coverage. Source: [PFR snaps via nflverse](https://github.com/nflverse/nflverse-data/releases/tag/snap_counts). To reproduce, run `python build.py REPO STATS_DIR` with the dated app checkout and the public Sleeper weekly stat payloads named `1.json`–`15.json`. Source hashes are included. No live price inputs or rankings were changed.
+
+## What LOG managers actually traded
+
+The public archive through Week 14 has 95 completed trades. Eight of the 42 flagged players appear as named players received in that archive (not as players drafted from previously acquired picks). Five 2026 trades include at least one flagged player. That is too sparse to learn a price correction across all 42.
+
+- **Ollie Gordon** was traded on his own for a **2027 third** on Sept. 30. This is the cleanest same-league reference in this subset, not an exact current price: the pick tier can resolve differently and Gordon has since had a different availability context.
+- **J.J. McCarthy** was packaged with a 2027 second and third for Baker Mayfield and a 2027 fourth on Sept. 30. That was before his later Week 7 starting role for New York, and the extra picks prevent reading it as a McCarthy-for-Mayfield baseline.
+- **Emmett Johnson and KC Concepcion** swapped sides alongside distinct 2028 fourth-round picks on Sept. 30. It is an interesting relative reference, not a straight player-for-player exchange or proof either player's current quote is wrong.
+
+Source: [LOG Trade Comps](https://ajknoll23-code.github.io/LOG-Trade-Calculator/#trade-comps) and [archive](../../data/trade_history.json). Dates are from the archived creation timestamps in UTC. No exchange prices were backfilled.
