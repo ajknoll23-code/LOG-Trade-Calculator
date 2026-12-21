@@ -76,7 +76,7 @@ def main():
     front=[
         ('Decision','Pilot only. No values, picks or package rules changed live. The workbook is NOT a trade quote.'),
         ('Conservative preview',f'{len(chosen)} players in {len(chosen)//2} exact swaps. Similar-priced players at the same position trade prices only when three forecasts favor the cheaper player.'),
-        ('What stays fixed','Entire price distribution at every position; all owner pins, kickers and draft picks; unclear identities and dated unavailable/questionable players.'),
+        ('What stays fixed','Entire price distribution at every position; all owner pins, kickers and draft picks; unclear identities and dated unavailable, suspended or questionable players.'),
         ('2026 football check','The original, less-restricted rule corrected 184 of 262 changed pair comparisons over four non-overlapping 3-week windows. This measures short-term scoring order, not dynasty exchange values.'),
         ('Outside agreement',f'For the stricter preview, both offense-only sources favor {sub.get("both_favor_swap",0)} of {sum(sub.get(k,0) for k in ("both_favor_swap","both_favor_current","split","either_tie"))} fully matched pairs. The two sources correlate strongly and are not independent confirmation.'),
         ('Real LOG check','Of 27 logged trades, 10 had all initial pre-trade prices. Six had reconciled player forecasts. The unguarded swaps narrowed the raw price gap in 3, widened it in 1, with 2 ties. Those deals all included picks.'),
@@ -88,7 +88,7 @@ def main():
         ('nflverse','https://github.com/nflverse/nflverse-data'),
         ('Sleeper','https://docs.sleeper.com/')
     ]
-    s=sheet(w,'Start here','LOG Fair Value study | December 20, 2026 (Arizona) | W14 football inputs',('Read this first','Result'),front,(26,95))
+    s=sheet(w,'Start here','LOG Fair Value study | December 20, 2026 (Arizona) | W14 football inputs | Revision 2',('Read this first','Result'),front,(26,95))
     s.auto_filter.ref=None
     for i in range(5,14):s.row_dimensions[i].height=42
     for i in range(14,18):

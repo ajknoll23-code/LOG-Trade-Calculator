@@ -139,6 +139,18 @@ class TestForecastGovernance(unittest.TestCase):
         with self.assertRaises(ValueError):identity({'one':[make('1','2','a','a')]})
         with self.assertRaises(ValueError):identity({'one':[make('1','2','a','b')],'two':[make('1','2','c','b')]})
         self.assertEqual(len(identity({'one':[make('1','2','a','b')],'two':[make('2','1','b','a')]})),2)
+    def test_available_variant_protects_short_suspension_code_and_missing_status(self):
+        d=frame();d['cap05']=d.fv;d['adjacent_swap']=d.fv;d['duplicate_id']=False
+        dec=pd.DataFrame(columns=['sleeper','direction','current_fv','status'])
+        cache={i:{'status':'Active','injury_status':None} for i in d.id}
+        cache['3']['injury_status']='Sus'
+        cache['4']['status']=None
+        cache['5']['injury_status']='Questionable'
+        bands=guard(d,cache,dec,strict=True)
+        for i in [3,4,5]:
+            self.assertTrue(bands.loc[i,'availability_veto'])
+            self.assertEqual(bands.loc[i,'swap_guarded_current'],bands.loc[i,'fv'])
+        self.assertFalse(guard(d,cache,dec,strict=False).loc[5,'availability_veto'])
     def test_manifest_wrong_contents_never_creates_a_grade(self):
         with tempfile.TemporaryDirectory() as root:
             r=Path(root)

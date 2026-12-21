@@ -6,14 +6,15 @@ import numpy as np
 import pandas as pd
 from repricing import reprice,MODES
 
-INELIGIBLE={'IR','OUT','PUP','NFI','NFI-R','NFI-A','RES','DOUBTFUL','SUSPENDED','NA'}
+INELIGIBLE={'IR','OUT','PUP','NFI','NFI-R','NFI-A','RES','DOUBTFUL','SUS','SUSP','SUSPENDED','COV','NA'}
 
 def guard(board,cache,triage,strict=False):
     d=board.copy()
     d['cache_status']=d.id.map(lambda k:(cache.get(k) or {}).get('injury_status'))
     d['cache_roster']=d.id.map(lambda k:(cache.get(k) or {}).get('status'))
     guarded_statuses=INELIGIBLE|({'QUESTIONABLE','Q'} if strict else set())
-    short_term=d.cache_status.astype('string').str.upper().isin(guarded_statuses)|d.cache_roster.astype('string').str.upper().isin({'INACTIVE','RESERVE','SUSPENDED'})
+    short_term=(d.cache_status.astype('string').str.strip().str.upper().isin(guarded_statuses)|
+                ~d.cache_roster.astype('string').str.strip().str.upper().eq('ACTIVE').fillna(False))
     ti=triage.set_index('sleeper')
     # Only use a recorded market contradiction as a veto for simulation. Market
     # source values are not inputs, replacements, or independent validation.

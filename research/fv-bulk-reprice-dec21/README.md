@@ -12,14 +12,14 @@
 | Directional, cap 2%, position budget neutral | 331 | 1,850 | 733 |
 | QB/DL only, cap 5% | 80 | 1,553 | 589 |
 | Neighbor swaps | 202 | 1,482 | 573 |
-| Neighbor swaps, dated availability protected | 144 | 1,091 | 418 |
-| **Neighbor swaps, also protect questionable** | **138** | **1,041** | **406** |
+| Neighbor swaps, dated availability protected | 144 | 1,079 | 412 |
+| **Neighbor swaps, also protect questionable** | **138** | **1,029** | **400** |
 
-The last rule exchanges two *existing* quotes at the same position. It only allows two adjacent, uniquely priced, movable rows. The more affordable player needs a material rank lead in the two-year forecast, scoring-only forecast, and 2028 component. The difference cannot exceed 5% of the cheaper quote or 250 FV. It cannot move pinned values, uncertain identities, rows without all forecasts, kickers or picks. The extra safety sensitivity also protects dated inactive/IR/out/questionable-type statuses and flagged market/production contradictions. Its largest individual price move was **132 FV**, and 66 of 69 pairs had the same forecast direction one completed week earlier. Those guards are not an assertion of current medical status or full validation of this narrowed candidate.
+The last rule exchanges two *existing* quotes at the same position. It only allows two adjacent, uniquely priced, movable rows. The more affordable player needs a material rank lead in the two-year forecast, scoring-only forecast, and 2028 component. The difference cannot exceed 5% of the cheaper quote or 250 FV. It cannot move pinned values, uncertain identities, rows without all forecasts, kickers or picks. The extra safety sensitivity also protects dated inactive/IR/out/suspended/questionable-type statuses and flagged market/production contradictions. Its largest individual price move was **132 FV**, and 66 of 69 pairs had the same forecast direction one completed week earlier. Those guards are not an assertion of current medical status or full validation of this narrowed candidate.
 
 **What is exact:** the price multiset remains identical at each position. For the selected disjoint pairs, mapping the assets in an offer to their swap partners is an involution: on the mapped offer the new assessment sees the old price, position, type and count for every asset. With picks fixed it gives exactly the same raw totals, adjusted totals, verdict, and package branch. The actual production engine confirmed the analytic result on 26,904 player/mixed fixtures (8,980 included picks). This says nothing about a particular **unmapped** offer; a cross-position player in between the two quotes is not protected from an ordering change.
 
-**Why the package issue blocks a blind rollout:** under the strict pilot, one simulated CeeDee Lamb package changed the raw margin by only **15 FV**, but crossed the size-three eligibility boundary, adding **5,771 FV** of consolidation adjustment and flipping the favored side. In the 36,000-offer study, 420 strict-pilot cases changed verdict only once the package rule was recomputed. Holding the old premium fixed is a diagnostic, not a proposed production fix. In the separate 12,000 pick-inclusive scenarios, no package bonus was applied under either price set; 465 of 6,000 deliberately near-boundary verdicts changed versus only 6 of 6,000 away from the boundary. These are stress cases, not an estimate of trade outcomes or error rates.
+**Why the package issue blocks a blind rollout:** under the strict pilot, one simulated CeeDee Lamb package changed the raw margin by only **15 FV**, but crossed the size-three eligibility boundary, adding **5,771 FV** of consolidation adjustment and flipping the favored side. In the 36,000-offer study, 414 strict-pilot cases changed verdict only once the package rule was recomputed. Holding the old premium fixed is a diagnostic, not a proposed production fix. In the separate 12,000 pick-inclusive scenarios, no package bonus was applied under either price set; 469 of 6,000 deliberately near-boundary verdicts changed versus only 5 of 6,000 away from the boundary. These are stress cases, not an estimate of trade outcomes or error rates.
 
 ## What supports it and what doesn't
 
@@ -34,6 +34,8 @@ The last rule exchanges two *existing* quotes at the same position. It only allo
 A second model learns marginal weekly LOG football points: optimize the 12 league lineups as one player pool, respecting dedicated slots and nested FLEX/SUPER_FLEX/IDP_FLEX, remove an individual starter, and re-optimize. The exact difference is points the player added above all other eligible NFL options. This is an idealized league-wide lineup counterfactual, not an actual waiver player, roster or trade price. The greedy optimum for nested eligibility was reproduced against an independent linear-assignment solver on 45 randomized lineups and with each player removed.
 
 Under current slot counts it found 11.67 of the future top 24 vs 10.33 for ranking by expected total points, but it lost overall ranking accuracy against the **same future marginal target** (.686 vs .697). The slot model aligned better with the order of 296 usable exact-ID LOG startup picks under the **old** format (.747 vs .671 rank correlation), while doing worse on IDP alone (.619 vs .697). That's useful evidence that lineup scarcity helps explain how the league drafted, not enough to move the cross-position price curve. One startup, veteran-only comparable set, no auction prices, no historically reconstructed same-week FV.
+
+See [the safety appendix](SAFETY.md) for the full 1-for-2 domain, old/new quote mixing and experimental package taper.
 
 ## Reproduce, isolate, and follow up
 
@@ -62,8 +64,8 @@ node verify_curve_invariance.cjs ../.. "$OUT/guarded-scenarios.json" swap_guarde
 python export_preview.py "$OUT" "$REVIEW_XLSX"
 ```
 
-Only when both seasons are final, grade the pinned [pair manifest](frozen-preview-pairs.json) under the exact frozen scoring:
+Only when both seasons are final, grade the pinned [revision 2 pair manifest](frozen-preview-pairs-v2.json) under the exact frozen scoring. Revision 2 normalized the archive's short suspension label and fails closed when active status is not verified. It removed one candidate pairing and admitted a different one, preserving the count of 138. [Revision 1](frozen-preview-pairs.json) remains immutable for provenance.
 ```sh
-python prospective_pairs.py grade frozen-preview-pairs.json "$LOG_SCORING" "$SCHEDULE" "$FUTURE_RAW_STATS" "$FUTURE_NFLVERSE_STATS" "$FORWARD_REPORT" --frozen-sha256 16734bdacf89857fe74c3cb5518d3e72eb7035eca720211a81aa7231c3beb00d
+python prospective_pairs.py grade frozen-preview-pairs-v2.json "$LOG_SCORING" "$SCHEDULE" "$FUTURE_RAW_STATS" "$FUTURE_NFLVERSE_STATS" "$FORWARD_REPORT" --frozen-sha256 680892b37aff9fac9bea34e6dfbb65a28e7b111a68940e6ea8a8fb9b62381b22
 ```
 For 2027 alone, explicitly add `--year-one-only`; report it as first-season only. Do not use a partial or single year to pass the two-season gate. Require at least 30 clean pre-trade receipts before interpreting numeric calibration, report touched cases separately, and run the identical package engine before proposing approval. Prospective experiment is reversible and only a forecast; do not deploy while exact trade-value evidence and package risks remain unresolved.
