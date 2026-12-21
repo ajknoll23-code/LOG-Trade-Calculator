@@ -3,10 +3,10 @@ import numpy as np
 import pandas as pd
 from backtest import POS, OFF, SCORE, ALIASES, TEAM_MAP, score
 
-def read_inputs(root, scoring, shadow=False):
+def read_inputs(root, scoring, shadow=False, current_cut=14):
     sched=pd.read_csv(root/'games.csv',low_memory=False)
     sched=sched[sched.game_type.eq('REG') & sched.season.between(2013,2026 if shadow else 2025)].copy()
-    sched=sched[sched.season.lt(2026) | sched.week.le(14)]
+    sched=sched[sched.season.lt(2026) | sched.week.le(current_cut)]
     assert not sched.game_id.duplicated().any()
     assert sched[['home_score','away_score']].notna().all().all(), 'Incomplete game schedule'
     date=sched.groupby(['season','week']).gameday.max()
@@ -20,7 +20,7 @@ def read_inputs(root, scoring, shadow=False):
     for y in range(2013,2027 if shadow else 2026):
         games=poss[poss.season.eq(y)]
         d=pd.read_csv(root/'unified'/f'stats-{y}.csv',low_memory=False)
-        d=d[d.season_type.eq('REG') & (d.season.lt(2026) | d.week.le(14))].copy()
+        d=d[d.season_type.eq('REG') & (d.season.lt(2026) | d.week.le(current_cut))].copy()
         d['team']=d.team.replace(TEAM_MAP)
         assert set(d.game_id)==set(games.game_id), f'{y} scoring game coverage'
         assert not d.duplicated(['game_id','player_id']).any()
@@ -33,7 +33,7 @@ def read_inputs(root, scoring, shadow=False):
         t=d.groupby(['game_id','team'])[['dropbacks','carries','targets']].sum().add_prefix('team_')
         cols=['game_id','team','player_id','position_group','points','dropbacks','carries','targets','tackles']
         s=pd.read_csv(root/f'snap-{y}.csv',low_memory=False)
-        s=s[s.game_type.eq('REG') & (s.season.lt(2026) | s.week.le(14))].copy()
+        s=s[s.game_type.eq('REG') & (s.season.lt(2026) | s.week.le(current_cut))].copy()
         s['team']=s.team.replace(TEAM_MAP)
         assert not s.duplicated(['game_id','pfr_player_id']).any(), f'{y} duplicate participation'
         pre=len(s)
