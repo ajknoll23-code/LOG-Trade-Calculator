@@ -31,6 +31,9 @@ const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json
    }
    const row=await add('Emmett Johnson','Emmett John');
    assert.match(await row.locator('.asset-value').innerText(),/1,077/);
+   if(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('class="trade-price-basis"')){
+      assert.equal(await row.locator('.trade-price-basis').innerText(),'Provisional FV');
+   }
    let proof=await page.evaluate(()=>state.A.find(x=>x.quoteSleeperId==='13337'));
    assert.equal(proof.quoteKind,'canonical');
    assert.equal(proof.value,1077);
@@ -47,6 +50,8 @@ const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json
    await page.evaluate(()=>{PROD_MULT['emmett johnson']=.3;state.A=[];render();});
    const shifted=await add('Emmett Johnson','Emmett John');
    assert.match(await shifted.locator('.asset-value').innerText(),/1,469/);
+   assert.equal(await shifted.locator('.trade-price-basis').count(),0);
+
    assert.equal(await page.evaluate(()=>state.A[0].quoteSleeperId),'13337');
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(err,[]);
