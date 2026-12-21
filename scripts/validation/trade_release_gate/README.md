@@ -108,3 +108,9 @@ but its scoring presets are not automatically treated as a LOG match.
 
 
 The quote-release report now also lists **birthday-input review leads** from the dated player cache. It requires one exact Sleeper ID on the hydrated board, normalized name agreement, an eligible position, and a real DOB. The comparison is as of the review day in UTC. This does not block releases, set an age, refresh a source, or recalculate prices.
+
+### Scheduled roster data is a pricing input
+
+The scheduled refresh runs the same quote gate if the calculator HTML, league roster JSON, or personal roster JSON is changed. A roster refresh is not exempt just because no model code changed. Ordinary player arrivals and departures continue to be reported as nonblocking roster coverage notices. Material price moves and structural failures stop the push with the gate's per-board report. This check does not use external market data, mutate quotes, or run for unrelated JSON updates.
+
+During a deliberately corrupted-feed replay, an otherwise valid but incorrect same-ID DOB and whole-year age moved Amon-Ra St. Brown from 6,871 to 4,260 FV without editing the calculator. The reviewed DOB now stays in custody on exact canonical RB or non-RB identity and position matches in both roster hydration paths. Unknown or conflicting identities do not gain trusted DOB evidence. The corrected replay restored the verified age and had zero price differences in the static and three hydrated boards. This was a fault-injection test, not an incident on the public site.
