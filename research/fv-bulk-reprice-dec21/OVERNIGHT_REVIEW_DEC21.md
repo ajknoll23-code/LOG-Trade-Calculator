@@ -20,6 +20,8 @@ The native browser also verified an exact four-asset case where a partial price 
 
 The [joint named-case replay](overnight-named-book/README.md) verifies Bryce, Jefferson and Pittman together with all other quotes unchanged; Trotter is a separate conditional arm. The [historical linebacker return check](overnight-lb-return/README.md) offers an independent reason not to price relief snaps as permanent: mean usage fell from 84% to 33% across 19 broader historical episodes once the regular returned. These are descriptive cases, not a personal probability for Trotter.
 
+One separate [provisional-price audit](overnight-prior-retirement/README.md) found an unusually clear relative error: Malachi Fields is 1,004 and Deion Burks 1,676 despite Fields outscoring Burks more than threefold even after taking away Fields’ two best games. A budget-neutral native test at 1,510 / 1,170 corrected that order with other prices unchanged. These are review levels, not validated point prices.
+
 ## Next approval
 
 Approve the **no-reprice build** first if the usage and guardrail changes look right. Keep numeric candidates in review until the Week 15 refresh has a complete slate and we can show what the new results actually change. The [closed-week replay runner](overnight-week15-guard/README.md) stages fresh evidence without changing a price. The initial [Week 15 preflight](overnight-week15-guard/WEEK15_PARTIAL_PREFLIGHT_DEC21.json) found 15/16 final scores and incomplete PFR snaps, so it did not alter the W14 draft. The named Bryce (32.70) and Trotter (22.25 while Baun was still out) official W15 points support inspecting their cases, not sneaking a partial extra game into the model.
