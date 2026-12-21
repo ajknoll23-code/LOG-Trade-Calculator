@@ -93,7 +93,7 @@ def evaluate(board,stats):
 def main():
     a=ArgumentParser(); a.add_argument('board',type=Path);a.add_argument('schedule',type=Path)
     a.add_argument('raw_folder',type=Path);a.add_argument('nflverse_folder',type=Path)
-    a.add_argument('scoring',type=Path);a.add_argument('--out',type=Path,default=Path('forward-two-year.json'))
+    a.add_argument('scoring',type=Path);a.add_argument('--year-one-only',action='store_true');a.add_argument('--out',type=Path,default=Path('forward-two-year.json'))
     x=a.parse_args()
     receipt=json.loads(Path(__file__).with_name('board-receipt.json').read_text())
     if hashlib.sha256(x.board.read_bytes()).hexdigest()!=receipt['hashes']['multiyear-board.csv']:
@@ -104,9 +104,25 @@ def main():
         a.error('grading must use the original reviewed LOG scoring bytes')
     weights=json.loads(x.scoring.read_text())['scoring_settings']
     days=pd.read_csv(x.schedule,low_memory=False)
+    years=(2027,) if x.year_one_only else YEARS
     both=[season_scores(panel,days,weights,x.raw_folder,
-          pd.read_csv(x.nflverse_folder/f'stats-{y}.csv',low_memory=False),y) for y in YEARS]
-    res={'years':YEARS,'data_hashes':{str(y):a[2] for y,a in zip(YEARS,both,strict=True)},
-         'outcomes':evaluate(panel,both)}
+          pd.read_csv(x.nflverse_folder/f'stats-{y}.csv',low_memory=False),y) for y in years]
+    res={'years':years,'data_hashes':{str(y):a[2] for y,a in zip(years,both,strict=True)},
+         'scope':'first component only, not a two-year grade' if x.year_one_only else 'two-year frozen score',
+         'outcomes':evaluate_2027(panel,both[0]) if x.year_one_only else evaluate(panel,both)}
     x.out.write_text(json.dumps(res,indent=2)+'\n')
+def evaluate_2027(board,stats):
+    points,unknown,_=stats
+    x=board[~board.id.isin(unknown)].copy()
+    x['actual']=x.id.map(points).fillna(0)
+    out={}
+    for pos,g in x.groupby('pos'):
+        live_pct=g.published_fv.rank(pct=True)
+        test={c:g[c] for c in ('published_fv','fixed_1','weekly_1','usage_1','two_stage_1')}
+        test['half_fv_half_weekly']=(live_pct+g.weekly_1.rank(pct=True))/2
+        test['half_fv_half_two_stage']=(live_pct+g.two_stage_1.rank(pct=True))/2
+        out[pos]={'members':len(g),'excluded':int(board.pos.eq(pos).sum()-len(g)),
+                  'rho':{key:float(spearmanr(v,g.actual).statistic) for key,v in test.items()}}
+    return out
+
 if __name__=='__main__':main()
