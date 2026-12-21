@@ -1,6 +1,6 @@
 'use strict';
 const t=require('node:test'),a=require('node:assert/strict');
-const {nearestCutoff,supports,outsideLegacyScope}=require('../../assets/log_trade_package_cutoff_preview.js');
+const {nearestCutoff,supports,outsideLegacyScope,verdictComparison}=require('../../assets/log_trade_package_cutoff_preview.js');
 const p=(value,name='WR',pos='WR')=>({type:'player',pos,name,value});
 const A=[p(7035,'Jeanty','RB')],B=[p(2294,'Bryant','DB'),p(3202,'Pitre','DB'),p(1510,'Fields')];
 t('reports adjacent integer witness 31 points from current value without mutating the basket',async()=>{
@@ -35,4 +35,12 @@ t('legacy-domain annotation does not relabel V6 or the V4 catalog window',()=>{
  a.equal(outsideLegacyScope(v(1.2,'V6')),null);
  a.equal(outsideLegacyScope(null),null);
  a.equal(outsideLegacyScope(v(2.2)),2.2);
+});
+
+t('comparison preserves both results for a changed band or side and never relabels agreement',()=>{
+ a.deepEqual(verdictComparison('fair','strong_a'),{headline:'Depends on package adjustment',text:'Raw FV: Fair trade · Package estimate: Strongly favors A'});
+ a.equal(verdictComparison('strong_b','slight_a').text,'Raw FV: Strongly favors B · Package estimate: Slightly favors A');
+ a.equal(verdictComparison('strong_b','strong_b'),null);
+ a.equal(verdictComparison('unavailable','strong_b'),null);
+ a.equal(verdictComparison('__proto__','strong_b'),null);
 });

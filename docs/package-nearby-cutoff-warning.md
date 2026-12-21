@@ -9,3 +9,10 @@ This draft changes **no player or pick value, package premium, adjustment formul
 - While comparing deeper alternatives, [the research-only replay](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/114) retains the existing results and limits. This draft does not include any reprice or replace the current consolidation economics.
 
 Unit: `node --test scripts/validation/trade_nearby_package_cutoff.test.cjs scripts/validation/trade_package_boundary.test.cjs`. Browser: `CHROMIUM_PATH=<chromium> node scripts/validation/trade_nearby_package_cutoff_browser.cjs <calculator-dir>`. Historical thresholds and holdouts stay in their original files.
+
+
+## A different raw and adjusted verdict
+
+If the existing model changes the verdict band or which side leads, the headline now says **Depends on package adjustment**. The raw verdict and the package estimate appear side by side instead of presenting the adjusted outcome as the only result. Offers where the models agree keep their original headline. All package amounts, cutoff rules, displayed player FV and quote state stay untouched.
+
+The staged-price example verified at 320, 390 and 1280 px is Gibbs 9,497 against Young/Jefferson/Freiermuth 10,083: raw is Fair Trade; the old fallback estimates Strongly favors A. The old model still computes its bonus, but this readout does not promote it to the only answer. This is a presentation safeguard, not a new numerical package formula.

@@ -128,5 +128,15 @@
     container.dataset.currentRatio = printed;
     container.hidden = false;
   }
-  return {supports,nearestCutoff,outsideLegacyScope,render,renderEvidence};
+  function verdictComparison(rawLabel, adjustedLabel) {
+    if (rawLabel === adjustedLabel) return null;
+    const labels = {
+      fair:'Fair trade', slight_a:'Slightly favors A', slight_b:'Slightly favors B',
+      strong_a:'Strongly favors A', strong_b:'Strongly favors B'
+    };
+    if (!Object.hasOwn(labels,rawLabel) || !Object.hasOwn(labels,adjustedLabel)) return null;
+    return {headline:'Depends on package adjustment',
+      text:'Raw FV: ' + labels[rawLabel] + ' · Package estimate: ' + labels[adjustedLabel]};
+  }
+  return {supports,nearestCutoff,outsideLegacyScope,render,renderEvidence,verdictComparison};
 });

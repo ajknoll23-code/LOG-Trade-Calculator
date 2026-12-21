@@ -52,11 +52,26 @@ try{
   a.equal(await p.locator('#packageFallbackEvidence').isVisible(),false);
   await p.evaluate(()=>{state.B.push({id:'pick-r3',type:'pick',name:'2027 pick',value:1300,pos:''});renderPackageAdjustment();});
   a.equal(await button.count(),0,'player-pick trade gets no warning');
+  await p.evaluate(()=>{
+   const player=(id,key,pos,value)=>({id,key,name:key,playerKey:key,pos,value,type:'player'});
+   state.A=[player('9221','Jahmyr Gibbs','RB',9497)];
+   state.B=[player('9228','Bryce Young','QB',4259),player('6794','Justin Jefferson','WR',3663),player('7600','Pat Freiermuth','TE',2161)];
+   render();
+  });
+  a.equal(await p.locator('#verdictText').textContent(),'Depends on package adjustment');
+  a.equal(await p.locator('#verdictSub').innerText(),'Raw FV: Fair trade · Package estimate: Strongly favors A');
+  a.equal(await p.locator('#tradeResultAdjustedHeading').innerText(),'After Package Adjustment · model estimate');
+  a.match(await p.locator('#packageFallbackEvidence').innerText(),/Legacy bonus outside its tested range/i);
+  a.deepEqual(await p.evaluate(()=>[sideTotal('A'),sideTotal('B'),Math.round(tradeVerdictTotals().A*100)/100]),[9497,10083,19480.60]);
+  a(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'comparison headline cannot overflow');
+  await p.evaluate(()=>{state.B[0].value=3946;render();});
+  a.equal(await p.locator('#verdictText').textContent(),'Fair Trade');
+  a.equal(await p.locator('#packageFallbackEvidence').isVisible(),false);
   a.deepEqual(errs,[]);
   checks.push({width,text,state_unchanged:true,storage_unchanged:true,unsupported_hidden:true,errors:errs});
   await p.close();
  }
 }finally{await b.close()}
-const receipt=JSON.stringify({scope:'candidate browser fixture; not deployed',checks},null,2)+'\n';
+const receipt=JSON.stringify({scope:'candidate browser fixture; cutoff and comparison headline; not deployed',checks},null,2)+'\n';
 if(out)fs.writeFileSync(out,receipt);else console.log(receipt);
 })().catch(e=>{console.error(e);process.exitCode=1});
