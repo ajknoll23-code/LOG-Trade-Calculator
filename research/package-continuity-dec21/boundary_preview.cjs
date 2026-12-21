@@ -5,11 +5,11 @@ function calc(root){
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const code=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]).find(x=>x.includes('const PLAYER_DB = {'));
  const end=code.indexOf("\ndocument.getElementById('resetBtn')");assert(end>0);
- return vm.runInNewContext(code.slice(0,end)+`((A,B)=>{
+ return vm.runInNewContext(code.slice(0,end)+`Object.assign(((A,B)=>{
   state.A=A;state.B=B;const d=tradeVerdictTotals(),raw=sideTotal('A')-sideTotal('B');
   const v=tradeRobustnessVerdictClass(d);
   return {raw,adjusted:d.A-d.B,premium:d.A-d.B-raw,label:v.label,favored:v.side||null};
- })`,{URLSearchParams,window:{location:{search:''}},document:{getElementById:()=>({dataset:{},style:{},setAttribute(){},focus(){}})},localStorage:{getItem:()=>null},console:{warn(){},log(){}}});
+ }), {pick:pickValue})`,{URLSearchParams,window:{location:{search:''}},document:{getElementById:()=>({dataset:{},style:{},setAttribute(){},focus(){}})},localStorage:{getItem:()=>null},console:{warn(){},log(){}}});
 }
 function scan(A,B,evaluate,radius=100){
  assert(Number.isSafeInteger(radius)&&radius>=1&&radius<=250);
