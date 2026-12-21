@@ -54,6 +54,26 @@ async function add(page,side,name,query){
   for(const [width,missing] of [[320,false],[390,false],[1280,false],[390,true]]){
    const {page,errs}=await setup(browser,width,false,missing);
    await page.evaluate(({league,mine})=>{window.mergeLeagueRosters(league);window.mergeLiveRoster(mine);render();},{league,mine});
+   await page.getByRole('button',{name:'Team Research'}).click();
+   const wrLeaders=page.locator('#leadersWrap details[data-leaders-pos="WR"]');
+   await wrLeaders.locator('summary').click();
+   const coleman=wrLeaders.locator('.asset-row').filter({hasText:'Kevin Coleman'});
+   assert.equal(await coleman.count(),1);
+   assert.match(await coleman.innerText(),/Kevin Coleman Jr/);
+   assert.match(await coleman.locator('.asset-value').innerText(),/701/);
+   const rbLeaders=page.locator('#leadersWrap details[data-leaders-pos="RB"]');
+   await rbLeaders.locator('summary').click();
+   assert.equal(await rbLeaders.locator('.asset-row').filter({hasText:'Bam Knight'}).count(),0);
+   assert.equal(await rbLeaders.locator('.asset-row').filter({hasText:'Zonovan Knight'}).count(),1);
+   const wrongIdentity=await page.evaluate(()=>{
+     const k=PLAYER_DB['kevin coleman jr'];
+     const known=k.fv_age_sleeper_id;
+     try{
+       k.fv_age_sleeper_id='999999999';
+       return getPositionLeaders('WR').filter(x=>x.key.startsWith('kevin coleman')).map(x=>x.key);
+     }finally{k.fv_age_sleeper_id=known;}
+   });
+   assert.deepEqual(wrongIdentity,[]);
    await page.getByRole('button',{name:'Build Trade'}).click();
    const anz=await add(page,'A','Alex Anzalone','Anzal');
    const score=anz.locator('[data-trade-observed-scoring]');

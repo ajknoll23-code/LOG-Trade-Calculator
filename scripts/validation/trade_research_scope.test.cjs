@@ -22,6 +22,7 @@ test('trade research applies a neutral scope until a team is explicitly selected
     PLAYER_DB:Object.fromEntries(['top','medium','low'].map(key=>[key,{pos:'WR',age:25,role:'Starter'}])),
     playerValueByKey:key=>({top:4100,medium:3000,low:1250})[key],
     titleCase:v=>v,displayPlayerAge:()=>25,
+    tradeObservedUsageHTML:(key,pos)=>'<span data-test-usage>'+key+' '+pos+'</span>',
     escapeHtml:v=>String(v).replace(/</g,'&lt;').replace(/>/g,'&gt;')};
   const api=runInNewContext(source.slice(start,end)+'\n({findBuriedTalent,findWeakestTeams,renderFindTargets})',g);
   const keys=()=>Array.from(api.findBuriedTalent('WR',10),r=>r.key);
