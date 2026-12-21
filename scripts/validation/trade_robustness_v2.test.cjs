@@ -115,3 +115,25 @@ test('supported 2029 hypothetical picks have draft-slot bounds, not invented exa
   assert.equal(api.tradeRobustnessPickEnvelope(pick(1,'mid','2028')).center_value,4482);
   set([pick(1,'mid','2027')],[pick(4,'mid','2029')]);assert.equal(api.tradeRobustnessAssessment().status,'evaluated');
 });
+
+test('a package can change direction strictly inside verified FV ranges while every corner keeps the center direction',()=>{
+  // Exact centers/ranges from the committed uncertainty artifact.
+  const a=[player('Justin Herbert',5296,4294,6298)];
+  const b=[player('Julian Love',2902,1996,3808),player('Tykee Smith',4003,3276,4730),player('Treydan Stukes',2234,1653,2815)];
+  for(const reversed of [false,true]){
+    set(reversed?b:a,reversed?a:b);
+    const r=api.tradeRobustnessAssessment();
+    assert.equal(r.centerVerdict.label,reversed?'strong_a':'strong_b');
+    assert.equal(r.outcome,'flipped_direction');
+    assert.equal(r.witness.verdict.side,reversed?'B':'A');
+    assert.equal(r.robust,false);
+    assert.equal(r.centerTotals.packageAdjustment,null);
+    assert.ok(r.witness.totals.packageAdjustment);
+    const center=[...state.A,...state.B].map(x=>x.value), point=[...r.witness.point.A,...r.witness.point.B];
+    assert.equal(point.filter((x,i)=>x!==center[i]).length,1);
+    assert(state.A=== (reversed?b:a) && state.B===(reversed?a:b));
+    assert.ok(calls<=113);
+    api.renderTradeRobustness();
+    assert.match(node.innerHTML,/package adjustment applies in this scenario/);
+  }
+});
