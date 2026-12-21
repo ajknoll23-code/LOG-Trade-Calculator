@@ -87,11 +87,26 @@ def run():
     values = snapshot_values.compute_all_values(cfg)
     assert len(values) == len(cfg["player_db"]) == 565
     assert set(cal22["frozen_keys"]) <= set(cfg["player_db"])
-    assert set(cfg["prod_mult"]) == set(baseline["values"]), "PROD_MULT key population unexpectedly changed"
+    historical_keys = set(baseline["values"])
+    current_keys = set(cfg["prod_mult"])
+    assert historical_keys <= current_keys, "A historical PROD_MULT entry was removed"
+    added = current_keys - historical_keys
+    if added:
+        from test_numeric_prior_manifest import verify as verify_successors
+        verify_successors(ROOT, cfg)
+        for key in added:
+            prior = cfg["numeric_price_carryforwards"].get(key)
+            proof = cfg["numeric_price_successors"].get(key)
+            row = cfg["player_db"].get(key)
+            assert prior and prior["observedRaw"] is None and proof and row, (
+                key, "New PROD_MULT key requires replacement of an exact existing missing-data prior")
+            assert snapshot_values._numeric_prior_retired(
+                prior, proof, row["pos"], cfg["prod_mult"][key], cfg
+            ), (key, "New production source is not currently exact and valid")
     print("PASS historical IDP V1 frozen original: 823 multipliers, 404 candidate IDPs")
     print("PASS CAL02 frozen SHA and 21 historical reset rows (without comparing to later live hash)")
     print("PASS CAL15 175 historical successor rows; CAL22 48 immutable no-repricing guards")
-    print("PASS current canonical FV population: 565; no production mutation")
+    print(f"PASS current canonical FV population: 565; {len(added)} sealed numeric successor additions")
 
 
 if __name__ == "__main__":
