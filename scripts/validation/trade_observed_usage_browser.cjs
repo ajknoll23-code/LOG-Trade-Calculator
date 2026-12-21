@@ -17,7 +17,7 @@ async function setup(browser,width,base=false,missing=false){
  await page.clock.setFixedTime(new Date('2026-12-21T06:29:00Z'));
  await page.route('**/*',async route=>{
    const u=new URL(route.request().url());
-   if(u.hostname!=='calculator.test'||(missing&&u.pathname===workload))return route.abort();
+   if(u.hostname!=='calculator.test'||(missing&&(u.pathname===workload||u.pathname.startsWith('/data/trade_observed_usage_'))))return route.abort();
    if(base&&u.pathname==='/index.html')return route.fulfill({contentType:'text/html',body:baseHTML});
    const file=path.resolve(root,'.'+u.pathname);
    if(!file.startsWith(root+'/')||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.abort();
