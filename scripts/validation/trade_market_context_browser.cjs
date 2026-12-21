@@ -17,7 +17,10 @@ const suff={'.html':'text/html','.json':'application/json','.js':'text/javascrip
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());requests.push(u.hostname);
     if(u.hostname!=='calculator.test')return route.abort();
-    if(u.pathname==='/data/trade_last_snaps_2026.json')return route.fulfill({json:snaps});
+    if(u.pathname==='/data/trade_last_snaps_2026.json'){
+     const receipt=width===1280?{...snaps,rows:{'4984':[14,'BUF',58,0,0]},box_actions:{'4984':[15,'BUF']}}:snaps;
+     return route.fulfill({json:receipt});
+    }
     const file=path.resolve(root,'.'+u.pathname);
     if(!file.startsWith(root+'/')||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.abort();
     return route.fulfill({contentType:suff[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});
@@ -40,8 +43,14 @@ const suff={'.html':'text/html','.json':'application/json','.js':'text/javascrip
    const last=page.locator('#sidesWrap .asset-row').filter({hasText:'Josh Allen'}).locator('[data-trade-last-snaps]');
    await last.waitFor();
    await last.locator('summary').click();
-   assert.match(await last.innerText(),/Last verified snaps: W15 · BUF/i);
-   assert.match(await last.innerText(),/61 offense/);
+   if(width===1280){
+    assert.match(await last.innerText(),/Box-score action: W15 · BUF/i);
+    assert.match(await last.innerText(),/Last verified snaps: W14 · BUF · 58 offense/i);
+    assert.match(await last.innerText(),/complete snap detail is not yet verified/);
+   }else{
+    assert.match(await last.innerText(),/Last verified snaps: W15 · BUF/i);
+    assert.match(await last.innerText(),/61 offense/);
+   }
    assert.match(await last.innerText(),/3 of 16 Week 15 games verified/);
    assert.equal(await hill.locator('[data-trade-last-snaps]').count(),0);
    assert(!requests.includes('fantasycalc.com')&&!requests.includes('statchasers.com'));
