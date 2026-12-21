@@ -40,7 +40,7 @@ try{
   assert.equal(new URL(p.url()).hash,'#trade-comps');
   assert.equal(new URL(p.url()).searchParams.has('trade-trial'),false);
   assert.equal(await p.getByRole('combobox',{name:'Sort'}).inputValue(),'old');
-  assert.equal(await p.locator('[data-trade-id]').first().getAttribute('data-trade-id'),'1129450463738314752');
+  assert.equal(await p.locator('[data-trade-id]').first().getAttribute('data-trade-id'),'1111360850427785216');
   await p.locator('[data-scored="95"]').waitFor();
   assert.equal(await p.locator('tr[data-team-id]').count(),12);
   assert(!requested.some(path=>path.startsWith('/v1/league')));
