@@ -149,3 +149,15 @@ test('false, negative, and unapplied owner pins fail closed',()=>{
   assert.equal(diff(current,current).status,'REVIEW_REQUIRED');
   assert.equal(diff([row(1,1101,{anchor:1101})],[row(1,1101,{anchor:1101})]).status,'PASS');
 });
+
+test('a settled exact review clock works without backdating existing exception receipts',()=>{
+  const {parseDatedReview}=require('./check_quote_release.cjs');
+  const stamp='2026-12-21T14:00:26Z',day='2026-12-21',now=new Date('2026-12-21T14:01:00Z');
+  const legacy=[{signature:'old',reason:'historic receipt'}];
+  const fresh={schema_version:2,replay_at:stamp,records:legacy};
+  assert.deepEqual(parseDatedReview(legacy,day,undefined,now),{rows:legacy,at:undefined});
+  assert.deepEqual(parseDatedReview(fresh,day,undefined,now),{rows:legacy,at:stamp});
+  assert.throws(()=>parseDatedReview(fresh,day,'2026-12-21T13:57:00Z',now),/Conflicting/);
+  assert.throws(()=>parseDatedReview(fresh,'2026-12-22',undefined,now),/audit day/);
+  assert.throws(()=>parseDatedReview(fresh,day,undefined,new Date('2026-12-21T14:00:20Z')),/future-dated/);
+});

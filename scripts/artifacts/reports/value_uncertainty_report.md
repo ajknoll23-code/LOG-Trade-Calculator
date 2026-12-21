@@ -33,7 +33,7 @@ Policy SHA256: `bafc53164f6d98448965c5d0b531b14be31a3d744f0e4a44d6cdac71b6c05247
 | jameis winston | QB | 1086 | 0 | 2172 | 100.0% | very_high |
 | tyrel dodson | LB | 4295 | 0 | 8590 | 100.0% | very_high |
 | anthony richardson | QB | 879 | 14 | 1744 | 98.4% | very_high |
-| adam randall | RB | 945 | 17 | 1873 | 98.2% | very_high |
+| adam randall | RB | 947 | 17 | 1877 | 98.2% | very_high |
 | malik nabers | WR | 4042 | 160 | 7924 | 96.1% | very_high |
 | eli heidenreich | RB | 1077 | 61 | 2093 | 94.4% | very_high |
 | jj mccarthy | QB | 854 | 52 | 1656 | 94.0% | very_high |
@@ -41,7 +41,7 @@ Policy SHA256: `bafc53164f6d98448965c5d0b531b14be31a3d744f0e4a44d6cdac71b6c05247
 | brashard smith | RB | 739 | 70 | 1408 | 90.6% | very_high |
 | dezhaun stribling | WR | 2337 | 244 | 4430 | 89.5% | very_high |
 | will johnson | DB | 2222 | 268 | 4176 | 87.9% | very_high |
-| jordan james | RB | 818 | 106 | 1530 | 87.0% | very_high |
+| jordan james | RB | 819 | 106 | 1532 | 87.0% | very_high |
 | nick bosa | DL | 3823 | 552 | 7094 | 85.6% | very_high |
 | alec pierce | WR | 4405 | 689 | 8121 | 84.4% | very_high |
 | jalen mcmillan | WR | 2452 | 424 | 4480 | 82.7% | very_high |
