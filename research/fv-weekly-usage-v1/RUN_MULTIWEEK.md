@@ -41,3 +41,7 @@ To grade, keep the output panel exactly as published and provide 2027 and 2028 `
 python forward_grade_two.py multiyear-board.csv games.csv /path/to/official-gzip /path/to/nflverse \
   ../player-role-v2/player_role_v2_b41c_league_scoring_snapshot.json
 ```
+
+For a separately labelled earlier result, add --year-one-only. That grades the **first-season component only** after the complete 2027 schedule. Do not use a first-season result to claim the two-year target has been confirmed. This alternative was exercised end-to-end on completed historical game receipts strictly as a grader test, not as predictive evidence for today's board.
+
+See [COVERAGE.md](COVERAGE.md) for the separately verified 251-player IDP eligibility comparison, and [FOLLOWUP.md](FOLLOWUP.md) for package stress, cadence, identity and rank-resolution diagnostics. These do not alter the original forward comparison.
