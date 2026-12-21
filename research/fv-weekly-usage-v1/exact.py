@@ -12,9 +12,9 @@ from score_check import identity
 from sources import read_inputs
 from multi import arrange, predict, score_report
 
-def prep_schedule(path):
+def prep_schedule(path,current_cut=14):
     d=pd.read_csv(path,low_memory=False)
-    d=d[d.game_type.eq('REG')&d.season.between(2013,2026)&(d.season.lt(2026)|d.week.le(14))]
+    d=d[d.game_type.eq('REG')&d.season.between(2013,2026)&(d.season.lt(2026)|d.week.le(current_cut))]
     assert d[['gameday','home_score','away_score']].notna().all().all()
     clubs={}
     for r in d.itertuples():
@@ -33,8 +33,8 @@ def stale_fixture(y,w,t,o,date,game):
             (2022,17,frozenset(('BUF','CIN')),'2023-01-02','202211707') }
     return (y,w,frozenset((t,o)),date,str(game)) in known
 
-def fetch_archived_raw(raw,source,scoring):
-    sched=prep_schedule(source/'games.csv')
+def fetch_archived_raw(raw,source,scoring,current_cut=14):
+    sched=prep_schedule(source/'games.csv',current_cut)
     pairs=identity(source)
     exact_ids=dict(zip(pairs.sleeper_id,pairs.gsis_id,strict=True))
     exact_gsis=set(pairs.gsis_id)
@@ -42,7 +42,7 @@ def fetch_archived_raw(raw,source,scoring):
     totals, cases = {}, {}
     hashes={}
     for y in range(2013,2027):
-        n=17 if y<=2020 else 14 if y==2026 else 18
+        n=17 if y<=2020 else current_cut if y==2026 else 18
         tally=Counter()
         club_coverage=Counter()
         obs={}
