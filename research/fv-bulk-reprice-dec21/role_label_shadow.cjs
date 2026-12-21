@@ -81,6 +81,13 @@ try{
    const r=mutateOnlyLabels(html).sort((a,b)=>b.spread-a.spread);
    assert.equal(r.length,before['league-first'].length);
    result[key]={sensitive:r.filter(x=>x.spread).length,bryce:r.find(x=>x.key==='bryce young'),top:r.filter(x=>x.spread).slice(0,16)};
+   if(key==='current' && process.argv.includes('--full-board')){
+      const m=new Map(r.map(x=>[x.key,x]));
+      result.fullBoard=before['league-first'].map(x=>{
+        const y=m.get(x.key);assert.equal(y.baseline,x.fv);
+        return {...x,ifOnlyRoleChanges:Object.fromEntries(y.results),roleOnlySpread:y.spread};
+      });
+   }
  }
  assert.equal(result.no_labels.sensitive,0);
  for(const [p,b] of Object.entries(original))assert(fs.readFileSync(path.join(root,p)).equals(b));
