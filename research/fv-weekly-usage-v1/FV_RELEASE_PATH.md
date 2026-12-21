@@ -1,0 +1,17 @@
+# How to move from better forecasts to better live prices
+
+## Phase 1: research shadow, no quoted-value writes
+
+Run a forecast only after a complete LOG-scored slate and before the next kickoff. Require exact IDs, one observation per official game, and explicit Sleeper eligibility for cross-role IDPs. Fit expected football appearances and points when active separately. Keep a named 40% new / 60% previous forecast smooth, plus the raw forecast and recorded reasons. Where a regime changes (rookie earns an NFL role, established starter goes on IR, team transfers), show the source and date as context rather than silently treating those events as permanent value adjustments.
+
+Make the production comparison an in-position tier, with the scope and input cutoff stated. Do not imply a separately projected QB rank and an IDP rank share a trade-price scale. Near-term lineup starts and two-year production answer different questions. Public market ranks answer a third. Bring these together on a card vertically if desired, but do not feed one into another automatically.
+
+## Phase 2: propose an actual price only where evidence supports it
+
+1. Verify the candidate exact quote and role against both forecast horizons, the prior-heavy/peak-trim comparison, and a sustained observable role. Persist what changed, last healthy production, and why an apparent replacement is realistic. No provisional or unmatched identity is eligible.
+2. For performance leads, require held-out predictive lift in the relevant position/role, not an aggregate dominated by inexpensive players. For market-led leads, require independent pre-trade prices and matched accepted-trade terms. A cross-site disagreement or a statistical production rank does not determine an exact FV movement. Currently the empirical evidence is strongest for QB/DL as research and weak for the highest-prior RBs.
+3. Choose an interpretable numerical scale with separately justified position, depth, pick and package effects. Preserve all owner-approved anchors, price floors and protect thin positions. Freeze the input before viewing final holdouts. For older LOG trade data without exact pre-trade quotes, treat the history as qualitative rather than using future or today's quotes.
+4. Replay the full exact quote board across all data hydration orders and the actual add-player flow. For any affected player, show sensitivity of single and packaged trade verdicts before deployment. An individual cap alone is not enough: even this experiment's 2%-capped shortlist produced 257 changed verdicts among 4,563 touched synthetic scenarios, including 113 package applicability switches. Those are tests of arithmetic and thresholds, not validation of offers. Use true accepted comparable transactions for economic validation, not synthetic flips to name winners.
+5. Release the smallest identified set with an old/new exact manifest and individual reasoning, only once the above qualifies. Keep a pinned pre-release bundle for rollback, and verify the live quote bytes and real calculator entry after deployment. This work block does not approve or deploy new prices.
+
+**Next practical step:** run the prepared shadow on the next fully verified slate, keep the captured panel beside—but not inside—the quoted model, and compare the 2027 result when it exists. Use the independent live trade history only as a market sanity check until there are enough genuinely priced, contemporaneous examples for calibration.
