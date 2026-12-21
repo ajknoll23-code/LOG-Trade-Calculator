@@ -1,0 +1,42 @@
+"""Create matched historical and 2026 replay forecasts from exact scoring receipts."""
+from argparse import ArgumentParser
+import sys,json
+from pathlib import Path
+import pandas as pd
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'fv-weekly-usage-v1'))
+from multi import arrange,predict,ORIGINS
+from exact import fetch_archived_raw,merge_official,filter_unsafe
+from sources import read_inputs
+
+HIST=(6,10,14)
+LIVE=tuple(range(1,15))
+
+def main():
+    arg=ArgumentParser()
+    arg.add_argument('source',type=Path)
+    arg.add_argument('out',type=Path)
+    a=arg.parse_args()
+    a.out.mkdir(parents=True,exist_ok=True)
+    weights=json.loads((a.source/'scoring.json').read_text())['scoring_settings']
+    raw,bad,exact,coverage,hashes,gsis=fetch_archived_raw(a.source/'raw',a.source,weights,current_cut=14)
+    print('Raw receipts checked, exact game-rows:',sum(x['exact_game_rows'] for x in coverage.values()),flush=True)
+    date,born,proxy,use,grid=read_inputs(a.source,weights,True,current_cut=14)
+    amended,dropped,align=merge_official(use,proxy,exact,raw,bad,gsis)
+    hist=arrange(date,born,exact,amended,False,LIVE)
+    hist,excluded=filter_unsafe(hist,dropped)
+    print('Historical features:',len(hist),'exclusions:',excluded,flush=True)
+    test=predict(hist,ORIGINS,HIST)
+    test.to_csv(a.out/'historical-forecasts.csv',index=False)
+    views=[]
+    for w in LIVE:
+        a1=arrange(date,born,exact,amended,True,(),w)
+        a1,errs=filter_unsafe(a1,dropped)
+        views.append(predict(pd.concat([hist[hist.week.eq(w)],a1],ignore_index=True),(2026,),current_cut=w))
+    pd.concat(views,ignore_index=True).to_csv(a.out/'current-forecasts.csv',index=False)
+    pd.DataFrame([(k,i,v,t,g) for (k,i),(v,t,g) in raw[2026].items()],columns=['week','gsis','points','team','game_id']).to_csv(a.out/'current-actuals.csv',index=False)
+    (a.out/'receipts.json').write_text(json.dumps({'hashes_of_uncompressed_files':hashes,'score_coverage':coverage,
+        'source_cross_match':dict(align),'dropped_2026':sorted(dropped[2026]),'complete_through_week':14,'schedule_stats_snaps_coverage':grid},indent=2)+'\n')
+    print('Output replay files ready',flush=True)
+
+if __name__=='__main__':main()
