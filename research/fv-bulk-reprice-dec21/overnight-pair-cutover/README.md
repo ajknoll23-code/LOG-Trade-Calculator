@@ -17,3 +17,9 @@ Totals per scenario: every unique 1-for-1 player comparison with at least one of
 **Decision:** correct the usage display separately; keep the WR order correction in review until closed W15 receipts. Smaller movements do reduce broad verdict churn but do not cure the existing package cliff, even at parity. Before publishing any numerical move, inspect the raw value and adjusted verdict separately; use the optional #112 package-range warning as a warning, not a fix to the formula. Do not choose a player's price solely because it avoids selected hypothetical verdicts.
 
 Reproduce from the [#111](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/111) checkout: run [the native quote replay](../overnight-named-book/README.md) to generate the frozen exact-ID `stress.json`, then `node exhaustive_pair_cutover.cjs <absolute-111-checkout> <stress.json> <output.json>`. [Full receipt](PAIR_CUTOVER_STRESS.json).
+
+## Is the ordering supported without their best games?
+
+Matched on the same numbered weeks using exact Sleeper IDs and verified positive offensive snaps for both players, not on optimistic games or arbitrary replacement for missing rows. Fields beat Burks in **10 of 11** paired weeks. He averaged **7.45 vs. 1.45 LOG PPG** in those weeks and **8.86 vs. 6.73 targets per 100 offensive snaps**. The mean paired lead is still **3.11 PPG** under the harshest leave-any-two-weeks-out case after removing all receiving-TD points from both players. Giving more weight to newer weeks at half-lives of 2, 3, 5 or 8 weeks kept the same scoring direction with or without receiving touchdowns. Burks' snap share rose in the late weeks, but scoring hasn't followed yet. This does not control opponent, quarterback, health, or long-term role retention and does not set the size of the reprice. The W15 one-point tie is outside this frozen file.
+
+[Exact paired weekly receipt](PAIRED_WR_FORM_DEC21.json) and [replay script](paired_receiver_form.py).
