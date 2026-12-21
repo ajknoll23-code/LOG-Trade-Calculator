@@ -1,0 +1,11 @@
+# Week 14 full-board input refresh
+
+Review artifact only. No live values, move conditions, starts, picks or package logic were changed.
+
+- The dated, fully completed Week 14 checkpoint uses exact NFL/Sleeper scoring, matched PFR snaps, and the committed current public calculator identity board (661 quotes, 653 exact unique player IDs).
+- [Football input bundle](ALL_PLAYER_INPUTS_W14_DEC21.json): 609 verified rows across all eight positions. 575 have dated model input rows (including 46 IDP on-field role differences with explicitly verified Sleeper eligibility). Other exact matches are reported as actual-only: 23 kickers and 11 skill/defensive players. The 44 held exact IDs have explicit exclusion reasons, plus eight unresolved quote identities outside this pool. No scoring or role is inferred from a name guess. For each marked role bridge, the forecast's NFL model position and the calculator's LOG position are stored separately.
+- Distinguishes prior-year and current-season scoring, active games, offensive/defensive shares, opportunity shares or tackle equivalents, points forecasts, and kicker actuals. The metric labels prevent misreading offensive targets as DL opportunity.
+- Refresh coverage by LOG position: QB 63/71, RB 101/106, WR 126/129, TE 45/48, DL 91/100, LB 84/86, DB 76/87, K 23/26. Counts shown against exact canonical identities. DL has 42 explicit cross-role matches; with strict same-source labels, only 49 would have qualified. Travis Hunter is an example of separately verified offensive actuals, not a DB projection silently used as a WR forecast.
+- Week 15 is held while the Monday matchup has yet to finish and until independent scoring/participation feeds cover the complete slate. One-time Tuesday review checks readiness, not prices.
+
+Recreate the linked artifact with `download_wr_study_inputs.py`, `build_features.py --current-cut 14`, the pinned `full_quote_capture.cjs` identity census, then `player_input_refresh.py --week 14 --observed-at TIMESTAMP --allow-explicit-role-bridge --include-actual-only`. Positional eligibility/crosswalk, model, schedule and official score-file hashes go in the resulting artifact. Use the same cutoff in both commands. When you don't opt into the explicitly labeled cross-role forecasts, the default requires exact position agreement. No draft upload activates this snapshot automatically.
