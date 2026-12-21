@@ -44,6 +44,7 @@ const ids=['7569','6794'];
      render();return window.logDecisionTrialOffer();
    },{keys,names});
    assert.deepEqual([got.A[0].id,got.B[0].id],ids);
+   assert(!(await page.locator('#verdictText').isVisible()));
    const quotes=()=>page.evaluate(()=>[state.A[0].value,state.B[0].value,document.getElementById('verdictText').textContent]);
    const before=await quotes();
    await page.locator('.log-impact-preview').getByRole('button',{name:'Check lineup impact'}).click();
