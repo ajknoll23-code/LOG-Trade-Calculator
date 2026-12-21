@@ -30,9 +30,16 @@ const projections=[row(1,4,40),row(101,1,15),row(2,8,70),row(102,5,80,'Questiona
     return route.fulfill({json,headers});
    });
    await page.goto('https://trade-lineup-test.invalid/index.html');
-   await page.locator('#logLineupImpact summary').first().click();
-   await page.evaluate(()=>window.logLineupImpactUpdate({A:[{id:'1',name:'Receiver 1'}],
-    B:[{id:'2',name:'Receiver 2'},{id:'102',name:'Receiver 102'}],names:{'1':'Team One','2':'Team Two'}},()=>[]));
+   const setTrade=(tradeComplete=true)=>page.evaluate(tradeComplete=>window.logLineupImpactUpdate({
+    A:[{id:'1',name:'Receiver 1'}], B:[{id:'2',name:'Receiver 2'},{id:'102',name:'Receiver 102'}],
+    names:{'1':'Team One','2':'Team Two'},tradeComplete},()=>[]),tradeComplete);
+   assert(!(await page.locator('.log-impact-preview').isVisible()));
+   await setTrade();
+   const preview=page.locator('.log-impact-preview');
+   assert(await preview.isVisible());
+   assert.equal(await preview.locator('li').count(),0);
+   assert(!requested.some(url=>url.startsWith('/projections/')));
+   await preview.getByRole('button',{name:'Check lineup impact'}).click();
    const cards=page.locator('.log-impact-team');
    await cards.nth(1).waitFor();
    const a=await cards.first().innerText(),b=await cards.nth(1).innerText();
@@ -42,6 +49,22 @@ const projections=[row(1,4,40),row(101,1,15),row(2,8,70),row(102,5,80,'Questiona
    assert.doesNotMatch(a,/Into lineup: Receiver 102/);
    assert(requested.includes('/projections/nfl/2026/16'));
    assert.equal(await page.locator('[data-impact-week]').inputValue(),'16');
+   const quick=await preview.innerText();
+   assert.match(quick,/Week 16 lineup impact · partial LOG scoring/);
+   assert.match(quick,/Side A: \+5\.0 projected pts · 1 cut required/);
+   assert.match(quick,/Side B: -5\.0 projected pts · No cut/);
+   await page.locator('#logLineupImpact summary').first().click();
+   assert(await preview.isVisible());
+   assert.equal(await preview.locator('li').count(),2);
+   await setTrade(false);
+   assert(!(await preview.isVisible()));
+   await setTrade();
+   const staleAt=Date.now()+16*60*1000;
+   await page.clock.setFixedTime(new Date(staleAt));
+   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+   assert.match(await preview.innerText(),/more than 15 minutes old/);
+   assert.equal(await preview.locator('li').count(),0);
+
    assert.deepEqual(errors,[]);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await page.close();
