@@ -8,6 +8,7 @@ const suff={'.html':'text/html','.json':'application/json','.js':'text/javascrip
  try {
   for(const [width,expired] of [[390,false],[1280,false],[390,true]]){
    const page=await browser.newPage({viewport:{width,height:850}});
+   page.setDefaultTimeout(8000);
    const errs=[],requests=[];
    page.on('pageerror',e=>errs.push(e.message));
    await page.clock.setFixedTime(new Date(expired?'2026-12-25T07:00:00Z':'2026-12-21T01:00:00Z'));
@@ -19,12 +20,13 @@ const suff={'.html':'text/html','.json':'application/json','.js':'text/javascrip
     return route.fulfill({contentType:suff[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});
    });
    await page.goto('https://calculator.test/index.html');
+   await page.getByRole("button",{name:"Build Trade"}).click();
    for(const [side,name] of [['A','Tyreek Hill'],['B','Josh Allen']]){
-    await page.locator('#pname-'+side).fill(name);
-    await page.locator('#suggest-'+side+' .suggest-item').first().click();
-    await page.locator('#pf-'+side+' + .player-submit').click();
+    await page.locator('.side-'+side.toLowerCase()+' .ui21-add-launcher-btn').filter({hasText:'Player'}).click();
+    await page.locator('#pname-'+side).fill(name.slice(0,5));
+    await page.locator('#suggest-'+side+' .suggest-item').filter({hasText:name}).first().click();
    }
-   const hill=page.locator('.asset-row').filter({hasText:'Tyreek Hill'});
+   const hill=page.locator('#sidesWrap .asset-row').filter({hasText:'Tyreek Hill'});
    await hill.waitFor();
    assert.match(await hill.textContent(),/FV 2,329/);
    assert.equal(await page.locator('[data-trade-market-check]').count(),expired?0:1);

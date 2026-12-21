@@ -11,6 +11,7 @@ function checkOwnership(html, verify){
     segment('let DRAFT_PICKS_LAST_SYNCED','const PICK_ROUNDS'),
     segment('function normalizeLiveTradedPicks(','/* Builds an honest label'),
     segment('function addPickAsset(','function removeAsset('),
+    segment('function tradeMarketContextHTML(','function cal09InjuryStatus('),
     segment('function assetRowHTML(','function formHTML('),
     segment('function escapeHtml(','function applyMatch(')
   ].join('\n');
