@@ -297,6 +297,38 @@ for pos in P:
        'median_abs_relative_error':float(np.median(abs(a-b)/a)),
        'within_20_percent':float(np.mean(abs(a-b)/a<=.20)),
        'rank_corr':float(spearmanr(a,b).statistic)}
+def young_lb_durability(origins):
+    # Athletes age 22–27, at least eight defensive games, recent share >=45%
+    # at W14. Low prior use is defined before forecast outcomes. Keep first
+    # admissible season per athlete in each cohort for pooled Wilson intervals.
+    from math import sqrt
+    cuts=((550,9),(650,10),(725,11))
+    def summarize(rows):
+        if not rows:return None
+        out={'n':len(rows),'median_next_snaps':float(np.median([r['T'][1] for r in rows])),
+          'next_snaps_quartiles':list(map(float,np.quantile([r['T'][1] for r in rows],[.25,.75]))),
+          'median_next_points':float(np.median([r['T'][0] for r in rows])),
+          'next_points_quartiles':list(map(float,np.quantile([r['T'][0] for r in rows],[.25,.75]))),'role_persistence':{}}
+        for snaps,games in cuts:
+            n=len(rows); k=sum(r['T'][1]>=snaps and r['T'][4]>=games for r in rows); p=k/n
+            q=1.959963984540054; d=1+q*q/n
+            center=(p+q*q/(2*n))/d; rad=q*sqrt(p*(1-p)/n+q*q/(4*n*n))/d
+            out['role_persistence'][f'{snaps}_snaps_and_{games}_games']={
+                'n':n,'hit':k,'fraction':p,'Wilson95':[max(0.,center-rad),min(1.,center+rad)]}
+        return out
+    out={}
+    for label,select in [('newer_role',lambda x:x['prior_use']<=.30*65),
+                         ('incumbent_role',lambda x:x['prior_use']>=.55*65)]:
+        by={}
+        for y in (2022,2023,2024):
+            by[y]=[r for r in origins[y] if r['pos']=='LB' and 22<=r['age']<=27 and
+              r['avail']>=8 and r['last_share']>=.45 and select(r)]
+        unique={}
+        for group in by.values():
+            for r in group:unique.setdefault(r['i'],r)
+        out[label]={'by_origin':{y:summarize(rows) for y,rows in by.items()},'pooled_first_origin_per_player':summarize(list(unique.values()))}
+    return out
+
 role_ledger={}
 for name,weeks in [('both',both),('one_out_excluding_W13',one)]:
     rr=[raw[2026]['11752'][w] for w in weeks]
@@ -308,5 +340,5 @@ for name,weeks in [('both',both),('one_out_excluding_W13',one)]:
       'conditional_point_mean_sensitivity':list(map(float,np.quantile(np.mean(score[idx],axis=1),[.025,.975])))}
 
 row['role_scoring_splits']=role_ledger
-print(json.dumps({'status':'research_only_do_not_publish_prices','origins':{y:len(d) for y,d in ds.items()},'held_out':hold,
+print(json.dumps({'status':'research_only_do_not_publish_prices','origins':{y:len(d) for y,d in ds.items()},'held_out':hold,'young_LB_volume_durability':young_lb_durability(ds),
  'current_exact_position_or_audited_bridge':len(scenario),'internal_quote_calibration_not_real_trade_validation':calibration,'cases':cases},indent=None,allow_nan=False))
