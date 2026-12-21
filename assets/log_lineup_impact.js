@@ -163,7 +163,7 @@
   const refresh=root.querySelector('[data-impact-refresh]');
   let input={A:[],B:[],names:{}}, initialized=false, busy=false, token=0, checkedAt=null, expiryTimer=null;
   let lastLoadError=false;
-  const meter=document.querySelector('.meter-wrap');
+  const meter=document.getElementById('decisionLineupMount') || document.querySelector('.meter-wrap');
   const preview=meter ? document.createElement('section') : null;
   let previewText, previewButton, previewRows;
   if(preview){

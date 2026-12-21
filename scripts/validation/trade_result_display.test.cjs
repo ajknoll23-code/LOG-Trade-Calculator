@@ -17,7 +17,11 @@ function sourceFromPage(source) {
     assert.ok(a >= 0 && b > a, 'Missing source delimiters: ' + start);
     return source.slice(a,b);
   };
-  return needed('function sideTotal(side){','function renderPackageAdjustment(){') +
+  const summary = source.includes('function renderTradeDecisionBrief(')
+    ? needed('function currentTradeMarketFinding(','function tradeMarketContextHTML(') +
+      needed('function renderTradeDecisionBrief(','function tradeLastSnapsHTML(')
+    : '';
+  return summary + needed('function sideTotal(side){','function renderPackageAdjustment(){') +
     needed('function render(){','function normalizeName(s){');
 }
 
@@ -61,6 +65,8 @@ function createFixture(source) {
         fill:['fillA','fillB'].map(id => document.getElementById(id).style.width)
       },
       rawLabel:read('tradeResultRawHeading'),
+      decisionHidden:document.getElementById('tradeDecisionBrief').hidden,
+      decisionUncertainty:read('decisionUncertainty'),
       rawSides:['labelA','labelB'].map(read),
       adjustedHidden:document.getElementById('tradeResultAdjusted').hidden,
       adjustedSides:['tradeResultAdjustedA','tradeResultAdjustedB'].map(read)
@@ -78,8 +84,17 @@ test('a supported package keeps raw values visibly separate when the verdict rev
   assert.equal(result.rawLabel,'Raw FV · before adjustment');
   assert.deepEqual(result.rawSides,['SIDE A — '+num(5000),'SIDE B — '+num(6400)]);
   assert.equal(result.adjustedHidden,false);
+  assert.equal(result.decisionHidden,false);
+  assert.match(result.decisionUncertainty,/Package Adjustment reverses the lead. Raw FV is higher on Side B/);
   assert.deepEqual(result.adjustedSides,[num(7404),num(6400)]);
   assert.match(html,/After Package Adjustment · used for verdict/);
+});
+
+test('calculation-side reversal copy follows side orientation, not a hardcoded team', () => {
+  const calculate = createFixture(html);
+  const result = calculate([3300,3100],[5000]);
+  assert.equal(result.model.verdict,'Slightly Favors Side B');
+  assert.match(result.decisionUncertainty,/Package Adjustment reverses the lead. Raw FV is higher on Side A/);
 });
 
 test('incomplete, one-for-one and unsupported packages do not leave stale adjusted totals', () => {
@@ -89,6 +104,7 @@ test('incomplete, one-for-one and unsupported packages do not leave stale adjust
     const result = calculate(poolA,poolB);
     assert.equal(result.model.applied,false);
     assert.equal(result.adjustedHidden,true);
+    assert.equal(result.decisionHidden,!poolA.length||!poolB.length);
     assert.deepEqual(result.adjustedSides,['','']);
     assert.equal(result.rawLabel,poolA.length && poolB.length
       ? 'Raw FV · used for verdict' : 'Raw FV · before adjustment');
