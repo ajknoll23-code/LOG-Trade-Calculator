@@ -10,9 +10,13 @@
 | **Jeremiah Trotter Jr.** | 852 | **1,714 if the bigger role sticks**, not an unconditional quote | With at least one of Baun/Campbell out he averaged 21.15 LOG points and 97.2% of snaps in five healthy appearances; with both on the field he averaged 2.58 and 13.0% across six games. His per-snap scoring was broadly similar. [IDP draft](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/108) |
 | **Alex Anzalone** | 2,407 | **Keep 2,407** in this review | 99% of defensive snaps is full-time, but 9.9 LOG PPG and 63rd of 74 comparable LBs on per-snap scoring does not earn an elite bonus. |
 | **Emmett Johnson** | 1,077 | **1,428 peer test**; hold publication | There is more production than his fallback recognizes, but one carry in each of the last two W14-or-earlier games. [Offense study](overnight-sparse-offense/README.md) |
+| **Justin Jefferson** | 3,663 | **4,239 review candidate** | High target demand survived removal of his biggest recent game; efficiency did not. Compare at equal availability and leave Nico unchanged. [Receiver study #113](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/113) |
+| **Michael Pittman Jr.** | 3,427 | **2,228 review candidate** | The reduced post-injury snap count understates his return, but targets per snap were already down before IR and remain below 2025. [Receiver study #113](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/113) |
 | **Jeanty and Bijan** | 7,035 / 7,810 | **Keep both** | Removing the literal Elite-linked youth policy abruptly cuts their quotes. An age-aware forecast has some support; a fixed replacement premium does not. [RB draft](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/109) |
 
 The 77-price [Week 14 test board](W14_REPRICE_DEC21.md) remains research, not a ship list. No model validated absolute trade prices for everyone. The strongest measurable changes were specific: check an individual production or job change, leave uncertain or unstable roles provisional, and keep raw Fair Value separate from the package verdict. A targeted package stress test still creates extreme jumps; refreshing saved quotes together eliminates mixed-price writes but not the underlying premium cliff. [Boundary and cutover results](overnight-release-check/README.md)
+
+The native browser also verified an exact four-asset case where a partial price refresh reverses the verdict even though full old and new books agree. The #111 check rejects a wrong ID without writing any part of the basket. The independent [identity review](overnight-identity-resolution/README.md) verified 13 scoring rows for Trey Smack but preserved the original import and prices.
 
 ## Next approval
 
