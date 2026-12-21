@@ -16,7 +16,7 @@
          rows.has(id) || !count(observed,1,14) || !count(played,0,observed) ||
          !count(last,1,14)||observed>last||!(high===0||high===1) ||
          (high===1&&(played<4||last<12||pos==='K')) ||
-         (played>0?(!count(percent,0,10000)||!count(recent,0,10000)):(percent!==null||recent!==null||high!==0)) ||
+         (played>0?(!count(percent,1,10000)||!count(recent,1,10000)):(percent!==null||recent!==null||high!==0)) ||
          (points!==null&&(!played||!count(points,-2000,15000)))) throw Error('Invalid usage evidence');
       rows.set(id,Object.freeze({pos,played,observed,percent,recent,high,last,points}));
     }

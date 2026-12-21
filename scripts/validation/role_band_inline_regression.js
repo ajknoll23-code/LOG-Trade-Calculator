@@ -88,6 +88,9 @@ assert.match(usage.presentation(usageIndex,'11752','LB').usage,/66% defensive sn
 assert.match(usage.presentation(usageIndex,'11533','K').usage,/special-teams snaps/);
 assert.equal(usage.presentation(usageIndex,'4118','DL'),null);
 assert.equal(usage.presentation(usageIndex,'3321','WR'),null);
+assert.deepEqual(usage.presentation(usageIndex,'11052','DB'),{usage:'No defensive snaps in 3 recorded games',scoring:null,week:'2026 W14'});
+assert.match(usage.presentation(usageIndex,'7591','QB').scoring,/-0\.3 LOG PPG/);
+assert.match(usage.presentation(usageIndex,'7591','QB').usage,/last recorded W11/);
 assert.equal(usage.presentation(usageIndex,4118,'LB'),null);
 assert.throws(()=>usage.parse({...frozenUsage,through_week:15}),/Unverified usage/);
 const duplicate=structuredClone(frozenUsage); duplicate.rows[1][0]=duplicate.rows[0][0];

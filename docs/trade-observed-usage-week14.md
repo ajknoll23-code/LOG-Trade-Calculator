@@ -19,3 +19,9 @@ python scripts/build_trade_observed_usage_w14.py /path/to/ROLE_SNAP_CENSUS_W14.c
 node scripts/validation/role_band_inline_regression.js
 node scripts/validation/trade_observed_usage_browser.cjs # Playwright plus CHROMIUM_PATH
 ```
+
+## Proof
+
+- Ran the public calculator entry point in Chromium at 320px, 390px, and 1280px, plus a failed-data case. Real player-add controls verified Anzalone/Bryce/Trotter and special teams; verified wrong-ID and unavailable receipts, custom What-if disclosure and edit preservation, and no horizontal overflow.
+- Compared the actual browser quote boards and the native release replay against `621384bc`: **zero quote differences** among 565 static and 661 players in each of three hydrated orderings. Owner anchors and positions were unchanged. These tests do not grade a proposed price formula.
+- The fixture is generated with decimal half-up encoding, exactly reproducible from the pinned review CSV. It is a single historical snapshot. Refreshing it to a new completed week requires an explicit new evidence/version record; partial Week 15 is not substituted automatically.
