@@ -74,9 +74,29 @@ assert.equal(Object.keys(fvState).length,4);
 assert.equal(ctx.logR1RoleBandInlineHTML('Justin Herbert','QB'),'');
 const prices=['PICK_BASE','YEAR_DISCOUNT','PROD_MULT_DATA','ROLE_MULT','PLAYER_DB','playerValue('];
 assert.ok(prices.every(p=>!segment.includes(p)), 'Role integration helper must not reference core pricing tables/functions');
-assert.match(code,/logR1RoleBandInlineHTML\(a\.name, a\.pos\)/);
-assert.match(code,/logR1RoleBandInlineHTML\(r\.key, r\.info\.pos\)/);
-assert.match(code,/logR1SyncFrozenBands\(\);/);
+// The archived W5 artifact remains independently readable, not shown as current usage.
+assert.doesNotMatch(code,/logR1SyncFrozenBands\(\);|FV role input:/);
+assert.match(code,/syncTradeObservedUsage\(\);/);
+assert.match(code,/tradeObservedUsageHTML\(savedCanonicalQuoteKey\(a\),a\.pos,String\(a\.quoteSleeperId/);
+const usage = require('../../assets/log_trade_observed_usage.js');
+const frozenUsage=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../data/trade_observed_usage_2026_w14.json'),'utf8'));
+const usageIndex=usage.parse(frozenUsage);
+assert.equal(usageIndex.size,617);
+assert.deepEqual(usage.presentation(usageIndex,'4118','LB'),{usage:'Full-time usage · 99% defensive snaps · 13 games',scoring:'9.9 LOG PPG',week:'2026 W14'});
+assert.match(usage.presentation(usageIndex,'9228','QB').usage,/97% offensive snaps/);
+assert.match(usage.presentation(usageIndex,'11752','LB').usage,/66% defensive snaps · 9 games · 78% last 3 active games/);
+assert.match(usage.presentation(usageIndex,'11533','K').usage,/special-teams snaps/);
+assert.equal(usage.presentation(usageIndex,'4118','DL'),null);
+assert.equal(usage.presentation(usageIndex,'3321','WR'),null);
+assert.deepEqual(usage.presentation(usageIndex,'11052','DB'),{usage:'No defensive snaps in 3 recorded games',scoring:null,week:'2026 W14'});
+assert.match(usage.presentation(usageIndex,'7591','QB').scoring,/-0\.3 LOG PPG/);
+assert.match(usage.presentation(usageIndex,'7591','QB').usage,/last recorded W11/);
+assert.equal(usage.presentation(usageIndex,4118,'LB'),null);
+assert.throws(()=>usage.parse({...frozenUsage,through_week:15}),/Unverified usage/);
+const duplicate=structuredClone(frozenUsage); duplicate.rows[1][0]=duplicate.rows[0][0];
+assert.throws(()=>usage.parse(duplicate),/Invalid usage/);
+const broken=structuredClone(frozenUsage); broken.rows[0][4]=10001;
+assert.throws(()=>usage.parse(broken),/Invalid usage/);
 (async () => {
   // Real fetch errors fail closed, leaving baseline pricing and FV role intact.
   ctx.fetch=async () => { throw new Error('offline'); };

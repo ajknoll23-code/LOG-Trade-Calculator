@@ -17,9 +17,11 @@ test('trade-only redraws preserve the existing table; new roster data and a new 
    {Date:class extends Date{constructor(...a){super(...(a.length?a:[clock]));}},
     document:{getElementById:()=>view},productionMultiplier:()=>true,
     getPositionLeaders:p=>p==='RB'?[{key:'example',val:value,role:'Starter',age:26}]:[],
-    findOwnerOfPlayer:()=>null,displayPlayerAge:()=>26,injuryBadge:()=>'',titleCase:x=>x,escapeHtml:String});
+    findOwnerOfPlayer:()=>null,displayPlayerAge:()=>26,injuryBadge:()=>'',titleCase:x=>x,escapeHtml:String,
+    tradeObservedUsageHTML:(key,pos)=>'<span data-test-usage>'+key+' '+pos+'</span>'});
  api.renderPositionLeaders();
  assert.equal(generation,1);
+ if(html.includes('tradeObservedUsageHTML'))assert.match(view.html, /data-test-usage>example RB/);
  open=true;
  for(let i=0;i<30;i++)api.renderPositionLeaders();
  assert.equal(generation,1,'unrelated activity must not replace the leaderboard nodes');
