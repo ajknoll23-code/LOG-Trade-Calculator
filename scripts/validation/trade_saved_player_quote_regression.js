@@ -63,8 +63,15 @@ assert.equal(tradeRobustnessAssessment().status,'evaluated');
 const p=PLAYER_DB[key];
 // Fixture passes independently arriving roster metadata through the real merger.
 mergeLeagueRosters({synced_at:1797456000,rosters:[{roster_id:1,team_name:'Fixture',
-  starters:[{name:a.name,player_id:'12588',position:p.pos,age:27,birth_date:'1999-12-13'}]}]});
-assert.notEqual(playerValueByKey(key),a0,'fixture must move the current quote');
+  starters:[{name:a.name,player_id:'12588',position:p.pos,age:23,birth_date:'2003-12-02'}]}]});
+assert.equal(PLAYER_DB[key].age,23,'verified age fixture must load the same whole-year age');
+assert.equal(PLAYER_DB[key].fv_age_sleeper_id,'12588');
+// Change a governed production input in this private VM. The saved-quote
+// assertion must not depend on the real player being a birthday behind when
+// the fixtures start. No staged app inputs are modified.
+assert(PROD_MULT[key]>.15);
+PROD_MULT[key]*=1.18;
+assert.notEqual(playerValueByKey(key),a0,'fixture production refresh must move the current quote');
 assert(savedTradePlayerQuoteIsStale(a));
 assert(!savedTradePlayerQuoteIsStale(b));
 assert(evidence(a).every(x=>x===null));
