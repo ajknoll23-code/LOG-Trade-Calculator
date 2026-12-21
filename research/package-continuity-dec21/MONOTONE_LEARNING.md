@@ -1,0 +1,21 @@
+# Smooth package candidates with different levels of protection
+
+**Research only.** A candidate can be mathematically well behaved and still lack the data to pick its haircut. No LOG quote, pick value, package rule or vote was changed.
+
+## A continuous scoring rule
+
+Learn a common player utility curve from frozen choices, using a positive linear slope plus nonnegative convex squared hinges of player value. This is not a copy of KTC/Dynasty Dealer or a global market fit. For players in a package, add their utility and solve for the single FV with that same utility. The conversion is exact for any singleton. A stronger single asset has higher utility per FV because the curve is convex.
+
+Write the common curve as \(U\) with \(U(0)=0\), and package value as \(G=U^{-1}(\sum U(v_i))\). Then \(\max(v_i)\le G\le\sum v_i\), by monotonicity and convexity. Where differentiable, \(\partial G/\partial v_i=U'(v_i)/U'(G)\in[0,1]\); the same finite-step bound follows by integration. Adding an asset is the same as increasing its value continuously from zero. Order, sum, and eligible size are not basket thresholds in this challenger, so refreshing a price or adding a kicker-sized player in a hypothetical player-only stress test cannot trigger a massive bonus. The candidate is evaluated on QB/RB/WR/TE/DL/LB/DB and does not claim it applies to actual kicker or mixed-pick trades.
+
+The logistic research check fits a linear utility difference normalized by raw scale. The product-style check instead fits margin based on the actual inverse FV aggregates. Those are distinct metrics and both are reported.
+
+## What passed and what did not
+
+- On the original **1,800** spent V6 holdout, the utility difference gave .6176 log loss vs .6238 live and .6283 cubic. The 95% crossed voter/challenge interval versus live **includes zero** (−.0236 to +.0089). Using its inverse-FV output gave .6312 instead of .6238 live. Stable enough for a focused fresh test, not evidence of reliably better predictions.
+- Pooling the earlier pure many-way archived choices trained a curve that was comparable to raw on the later V3 pure slice (.6887 vs .6919); on V4 it did substantially better (.5273 vs .6938) but **not on 2v2** in either comparison. These selected groups and possible common voters are not independent LOG market samples.
+- The unconstrained fitted version values the hypothetical Jeanty package at **3,669 effective** for 7,006 raw. Forcing a fixed 80%–90% floor protects close offers but loses most of the V6 signal (.6935 vs .6238 live). Do not choose an arbitrary floor just because one example looks better.
+- A compromise uses \(Q=\max(G,\min(fS,cT))\), where \(S\) is the raw package and \(T\) is the singleton. It softly guarantees some of the raw side's FV near parity while allowing larger haircuts elsewhere. This has no threshold-induced jump: \(Q\) is monotone with at most one unit slope in each package value; increasing the singleton by one raises the package score by at most \(c<1\), so cannot hurt the singleton. Validation checked 3,600 marginal cases. With \(f=.90,c=.93\), Jeanty's 7,035 stays 7,035 and the package gets **6,305 effective**. Gibbs stays 9,497 and the proposed 10,083 package gets **8,832 effective**, a gap of 7% rather than an added 9,984 bounty. This compromise still loses on the V6 holdout (.6401 vs .6238), and transferring the same calibration to multi-sided NextGen choices did poorly. It is *not* a production recommendation.
+- The next discriminating human comparison is near-parity actual roster-shaped trades like those two examples. The archived high-ratio 1-for-3 cohort and pure many-for-many studies alone cannot decide whether to choose a modest haircut near parity. Lock the two candidates (base convex and 90%/93% bridge) before collecting fresh examples. Continue to report same-format missing domains separately; do not extrapolate to draft picks or IDP subtypes as though they were independently confirmed.
+
+Reproduce: `node export_monotone_ballot_inputs.cjs <calculator> <scratch.json>`, then `python learn_monotone_curve.py <scratch.json> MONOTONE_LEARNING.json` and `python haircut_floor_replay.py <scratch.json> MONOTONE_LEARNING.json HAIRCUT_FLOOR_REPLAY.json` from this directory. Only aggregate receipts, not participant rows, are checked in.

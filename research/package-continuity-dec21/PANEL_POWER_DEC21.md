@@ -1,0 +1,9 @@
+# How much can one league prove in a short package test?
+
+Previous V6 archive: 1,800 ballots from 45 voter clusters on 494 offers, with 1,789 distinct voter–offer pairs. Collapse repeated pairs for the planning estimate. Losing a small amount of ballot predictive accuracy to fix giant numeric cliffs might be an acceptable product tradeoff, but it is not the same claim as “this predicts the market better.”
+
+The archived paired loss variation was driven more by **which offer** was shown than by repeat evaluations of the same offer. In a one-domain illustrative design, 12 managers answering 24 questions on 48 distinct offers (288 ballots) would require roughly **0.051–0.055** true loss improvement for 80% detection in this rough model. It has about **20–23%** power for a 0.02 effect. Asking the same 12 managers 36 questions on 72 different packages only takes that to **26–30%**. These are planning approximations, not promises: they depend on the original selected V6 cohort's variability, an incomplete balanced assignment model, one directional primary endpoint, and no cross-domain correction.
+
+Do a small unanimous-when-possible **face-validity pilot** around preselected obvious bad offers first, then plan a dedicated narrow human trial only if there is enough participation. Do not claim a slight AUC or log-loss gain from a near-even margin and 12 people. For a package-model release, explicitly select a tolerance before collecting fresh ballots if comparing non-inferiority rather than requiring superiority; tiny retrospective intervals cannot set their own passing margin. Balance new offers, not repeated voting on one famous trade. Keep picks and each untested shape as separate checks. [Design outline](PROSPECTIVE_DESIGN.md) · [Detailed calculations](PANEL_POWER_DEC21.json).
+
+Reproduce: `python design_panel_power.py <scratch-ballot-export.json> MONOTONE_LEARNING.json PANEL_POWER_DEC21.json`.
