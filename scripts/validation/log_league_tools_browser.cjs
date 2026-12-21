@@ -23,6 +23,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'
 try{
  for(const width of [320,390,1280]){
   const p=await browser.newPage({viewport:{width,height:800}});
+  let dropIncoming=false;
   const failures=[],requested=[];p.on('pageerror',e=>failures.push(e.message));
   await p.clock.setFixedTime(new Date('2026-12-21T16:30:00Z'));
   await p.route('**/*',route=>{
@@ -32,7 +33,7 @@ try{
     const f=path.join(root,u.pathname);if(fs.existsSync(f)&&fs.statSync(f).isFile())return route.fulfill({path:f});
    }
    if(u.hostname==='api.sleeper.app'&&fixture[u.pathname])
-    return route.fulfill({json:fixture[u.pathname],headers:{'Access-Control-Allow-Origin':'*'}});
+    return route.fulfill({json:dropIncoming&&u.pathname.startsWith('/projections/') ? fixture[u.pathname].filter(row=>row.player_id!=='2') : fixture[u.pathname],headers:{'Access-Control-Allow-Origin':'*'}});
    return route.abort();
   });
   await p.goto('https://calc.invalid/index.html?trade-trial=1#build-trade');
@@ -63,6 +64,14 @@ try{
   assert.equal(await p.locator('#impactResults section').count(),0);
   await p.getByRole('button',{name:'Compare lineups'}).click();
   assert.match(await first.innerText(),/No cut required/);
+  dropIncoming=true;
+  await p.getByRole('button',{name:'Refresh projections'}).click();
+  await p.getByRole('button',{name:'Compare lineups'}).click();
+  assert.match(await p.locator('#impactStatus').innerText(),/Week 16 · No usable projection for Receiver 2/);
+  const withheld=await first.innerText();
+  assert.match(withheld,/Starter changes and points withheld/);
+  assert.match(withheld,/No cut required/);
+  assert.doesNotMatch(withheld,/projected LOG pts|Into lineup/);
   assert.equal(await p.evaluate(()=>window.PLAYER_DB),undefined);
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.goto('https://calc.invalid/index.html?trade=1129450463738314752#trade-comps');
