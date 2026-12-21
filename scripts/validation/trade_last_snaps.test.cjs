@@ -19,3 +19,12 @@ test('reject wrong seasons, false coverage, corrupted counts, dates, and empty a
  for(const row of [[1,'KC',1,0,-1],[1,'<KC',1,0,0],[19,'KC',1,0,0],[1,'KC',0,0,0]])
    assert.equal(lastSnap({...d,rows:{'42':row}},'42',t),null);
 });
+
+test('qualified newer offensive box score does not pretend to supply exact snaps',()=>{
+ const d1={...d,full_week:14,latest_week:15,latest_games:3,expected_latest_games:16,
+  rows:{'42':[14,'KC',8,0,0]},box_actions:{'42':[15,'KC']}};
+ const out=lastSnap(d1,'42',t);
+ assert.deepEqual(out.newer,{week:15,team:'KC'});
+ assert.equal(out.week,14);
+ assert.equal(lastSnap({...d1,box_actions:{'42':[16,'KC']}},'42',t).newer,null);
+});

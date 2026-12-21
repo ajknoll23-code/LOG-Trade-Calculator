@@ -1,11 +1,12 @@
 import csv
+import json
 from datetime import datetime, timedelta, timezone
 from io import StringIO
 from pathlib import Path
 import sys
 import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'maintenance'))
-from build_trade_last_snaps import build
+from build_trade_last_snaps import build, verified_offensive_actions
 
 def csv_bytes(columns, rows):
     text=StringIO(); write=csv.writer(text)
@@ -54,6 +55,23 @@ class TestLastSnap(unittest.TestCase):
                 d=test_doc(variant)
                 self.assertEqual(d['verified_games'],16)
                 self.assertEqual(d['rows']['1000'],[1,'XA',45,0,0])
+    def test_box_evidence_requires_newer_positive_action_and_independent_game_receipt(self):
+        doc=test_doc()
+        games,*_=inputs()
+        now=datetime(2026,9,24,tzinfo=timezone.utc)
+        update=datetime(2026,9,15,23,tzinfo=timezone.utc).timestamp()*1000
+        row=dict(player_id='1070',week=2,season='2026',season_type='regular',category='stat',
+                 team='XC',opponent='XD',date='2026-09-15',game_id='SleeperEvent',
+                 stats={'pass_att':15.0},updated_at=update)
+        def replay(*extra):
+            return verified_offensive_actions(json.dumps([None]*500+list(extra)).encode(),games,doc,now,2)
+        self.assertEqual(replay(row),{'1070':[2,'XC']})
+        for changed in (dict(team='XE'),dict(opponent='XA'),dict(updated_at=0),
+                        dict(date='2026-09-14'),dict(stats={'gms_active':1}),dict(player_id='1000')):
+            with self.subTest(changed=changed):
+                self.assertEqual(replay({**row,**changed}),{})
+        self.assertEqual(replay(row,row),{})
+
     def test_ambiguous_crosswalk_never_returns_identity(self):
         d=test_doc('conflict')
         self.assertNotIn('1000',d['rows'])

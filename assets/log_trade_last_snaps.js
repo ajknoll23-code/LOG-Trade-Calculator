@@ -22,19 +22,39 @@
        typeof a[1]!=='string' || !/^[A-Z]{2,3}$/.test(a[1]) ||
        !a.slice(2).every(x=>int(x,0,130)) || !a.slice(2).some(x=>x>0))return null;
     const [week,team,offense,defense,special]=a;
-    return {week,team,offense,defense,special,full:d.full_week,
+    const box=d.box_actions && Object.hasOwn(d.box_actions,id) ? d.box_actions[id] : null;
+    const newer=Array.isArray(box) && box.length===2 && box[0]===d.full_week+1 &&
+      box[0]>week && int(box[0],1,18) && typeof box[1]==='string' && /^[A-Z]{2,3}$/.test(box[1]) ?
+      {week:box[0],team:box[1]} : null;
+    return {week,team,offense,defense,special,newer,full:d.full_week,
       latest:d.latest_week,games:d.latest_games,expected:d.expected_latest_games};
   }
   if(typeof module==='object' && module.exports){module.exports={lastSnap,validate};return;}
   if(typeof window!=='object')return;
   let doc=null,attempt=null;
+  async function load(){
+    const local='data/trade_last_snaps_2026.json';
+    const canonical=window.location?.hostname==='ajknoll23-code.github.io' &&
+       window.location.pathname.startsWith('/LOG-Trade-Calculator/');
+    const urls=canonical ? ['https://raw.githubusercontent.com/ajknoll23-code/LOG-Trade-Calculator/refs/heads/main/'+local,local] : [local];
+    for(const url of urls){
+      const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),4500);
+      try{
+        const r=await fetch(url,{signal:ctl.signal});
+        if(r.ok){
+          const d=await r.json();
+          if(validate(d,Date.now()))return d;
+        }
+      }catch(_){/* Published UI may still have its last checked local snapshot. */}
+      finally{clearTimeout(timer);}
+    }
+    return null;
+  }
   window.logTradeLastSnaps=(id,now)=>{
     if(!isId(id))return null;
     if(!attempt){
-      attempt=fetch('data/trade_last_snaps_2026.json')
-        .then(r=>{if(!r.ok)throw Error('Snap evidence unavailable');return r.json();})
-        .then(d=>{
-          if(!validate(d,Date.now()))return;
+      attempt=load().then(d=>{
+          if(!d)return;
           doc=d;
           if(typeof window.logTradeLastSnapRerender==='function')window.logTradeLastSnapRerender();
         }).catch(()=>{doc=null;});

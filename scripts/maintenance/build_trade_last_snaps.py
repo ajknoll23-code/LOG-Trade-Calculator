@@ -120,6 +120,43 @@ def build(games_raw,snaps_raw,ids_raw,now):
                 through_game=times[verified[-1]].isoformat(timespec='seconds').replace('+00:00','Z'),
                 snaps_sha256=hashlib.sha256(snaps_raw).hexdigest(),rows=matches)
 
+BOX_FIELDS=('pass_att','pass_sack','rush_att','rec_tgt','rec')
+def verified_offensive_actions(raw,games_raw,doc,now,target):
+    if target!=doc['full_week']+1 or not 1<=target<=18 or not raw or len(raw)>MAX_FILE:
+        raise ValueError('Box-score week or payload not supported')
+    items=json.loads(raw)
+    if not isinstance(items,list) or not 500<=len(items)<=5000:raise ValueError('Box-score coverage unavailable')
+    scheduled={}
+    for g in get_rows(games_raw,('season','game_type','week','gameday','gametime','away_team','home_team','away_score','home_score')):
+        if g['season']!=str(SEASON) or g['game_type']!='REG' or g['week']!=str(target):
+            continue
+        if any(integer(g[k]) is None for k in ('home_score','away_score')):continue
+        kick=datetime.fromisoformat(g['gameday']+'T'+g['gametime']).replace(tzinfo=ET).astimezone(UTC)
+        if kick+timedelta(hours=4)>now:continue
+        for club,opp in ((g['away_team'],g['home_team']),(g['home_team'],g['away_team'])):
+            scheduled[(club,opp,g['gameday'])]=kick
+    unique=set(); ambiguous=set(); result={}
+    for row in items:
+        if not isinstance(row,dict) or row.get('week')!=target or row.get('season')!=str(SEASON) or row.get('category')!='stat' or row.get('season_type')!='regular':continue
+        id=row.get('player_id')
+        if not isinstance(id,str) or not PLAYER_ID.fullmatch(id) or id not in doc['rows'] or doc['rows'][id][0]>=target:continue
+        if id in unique:ambiguous.add(id);continue
+        unique.add(id)
+        club,opp=(row.get('team'),row.get('opponent'))
+        normalize=lambda t:{'LAR':'LA','WSH':'WAS','JAC':'JAX'}.get(t,t) if isinstance(t,str) else None
+        matchup=scheduled.get((normalize(club),normalize(opp),row.get('date') if isinstance(row.get('date'),str) else None))
+        updated=row.get('updated_at')
+        if not (matchup and isinstance(row.get('game_id'),str) and isinstance(updated,(int,float)) and
+                matchup.timestamp()*1000<=updated<=now.timestamp()*1000):continue
+        stats=row.get('stats')
+        if not isinstance(stats,dict):continue
+        # Positive actual box-score action only. An active flag by itself is not participation.
+        numbers=(stats.get(k) for k in BOX_FIELDS)
+        if any(type(x) in (int,float) and 0<x<=100 and int(x)==x for x in numbers):
+            result[id]=[target,normalize(club)]
+    for id in ambiguous:result.pop(id,None)
+    return result
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--inputs',type=Path,help='Local public games.csv, snaps.csv, ids.csv')
@@ -132,6 +169,19 @@ def main():
         raw=[(args.inputs/f'{k}.csv').read_bytes() if args.inputs else fetch(url) for k,url in URLS.items()]
         doc=build(*raw,now)
         prev=json.loads(args.output.read_text()) if args.output.exists() else {}
+        target=doc['full_week']+1
+        if target<=18:
+            try:
+                if args.inputs:
+                    box=(args.inputs/f'box{target}.json').read_bytes()
+                else:
+                    box=fetch(f'https://api.sleeper.app/stats/nfl/{SEASON}/{target}?season_type=regular')
+                doc['box_actions']=verified_offensive_actions(box,raw[0],doc,now,target)
+            except (ValueError,OSError) as e:
+                print(f'Newer box-score evidence not updated: {e}', file=sys.stderr)
+                doc['box_actions']={i:v for i,v in prev.get('box_actions',{}).items()
+                                    if i in doc['rows'] and isinstance(v,list) and len(v)==2 and
+                                    v[0]==target and doc['rows'][i][0]<target}
         if (doc['full_week'],doc['verified_games'],doc['through_game']) < (prev.get('full_week',0),prev.get('verified_games',0),prev.get('through_game','')):
             raise ValueError('Coverage would regress; keeping previous artifact')
         args.output.parent.mkdir(parents=True,exist_ok=True)
