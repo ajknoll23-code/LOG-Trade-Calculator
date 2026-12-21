@@ -85,9 +85,16 @@ test('a supported package keeps raw values visibly separate when the verdict rev
   assert.deepEqual(result.rawSides,['SIDE A — '+num(5000),'SIDE B — '+num(6400)]);
   assert.equal(result.adjustedHidden,false);
   assert.equal(result.decisionHidden,false);
-  assert.match(result.decisionUncertainty,/Package Adjustment affects the grade/);
+  assert.match(result.decisionUncertainty,/Package Adjustment reverses the lead. Raw FV is higher on Side B/);
   assert.deepEqual(result.adjustedSides,[num(7404),num(6400)]);
   assert.match(html,/After Package Adjustment · used for verdict/);
+});
+
+test('calculation-side reversal copy follows side orientation, not a hardcoded team', () => {
+  const calculate = createFixture(html);
+  const result = calculate([3300,3100],[5000]);
+  assert.equal(result.model.verdict,'Slightly Favors Side B');
+  assert.match(result.decisionUncertainty,/Package Adjustment reverses the lead. Raw FV is higher on Side A/);
 });
 
 test('incomplete, one-for-one and unsupported packages do not leave stale adjusted totals', () => {
