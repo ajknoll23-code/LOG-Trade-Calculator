@@ -3,7 +3,7 @@
   'use strict';
   const DAY=86400000, RECENT=270*DAY;
   const id=x=>typeof x==='string'&&/^[1-9][0-9]{0,15}$/.test(x);
-  const split=s=>({p:s.received_players,k:s.received_picks,f:s.received_faab});
+  const split=s=>({p:s?.received_players,k:s?.received_picks,f:s?.received_faab});
   function receipts(archive,player,asOf){
     if(!id(player)||!Number.isFinite(asOf))return [];
     const seen=new Set(), rows=[];
@@ -51,7 +51,8 @@
   const $=s=>document.querySelector(s), node=(tag,txt)=>{let n=document.createElement(tag);if(txt!=null)n.textContent=txt;return n;};
   const attach=(p,...c)=>{p.append(...c);return p;};
   const button=(s,handler)=>{const b=node('button',s);b.type='button';b.className='tab-btn';b.onclick=handler;return b;};
-  const base=$('.meter-wrap');if(!base)return;
+  const base=$('.meter-wrap');if(!base || !document.createElement('dialog').showModal)return;
+  document.body.dataset.tradeTrial='active';
   const trial=node('section');trial.className='trade-result-adjusted';trial.id='tradeDecisionTrial';
   trial.setAttribute('aria-label','Trade decision trial');
   base.before(trial);
@@ -77,7 +78,7 @@
   }
   function pricesSnapshot(){
     return ['#verdictText','#verdictSub','#verdictThreshold','#tradeResultAdjusted','#tradeResultRawHeading','#labelA','#labelB']
-      .map(s=>$(s)).filter(n=>n&&!n.hidden&&n.getClientRects().length).map(n=>n.textContent.trim()).filter(Boolean);
+      .map(s=>$(s)).filter(n=>n&&!n.hidden).map(n=>n.textContent.trim()).filter(Boolean);
   }
   const sorts=()=>window.crypto.getRandomValues(new Uint8Array(1))[0]%2===0?['price','decision']:['decision','price'];
   async function start(){
