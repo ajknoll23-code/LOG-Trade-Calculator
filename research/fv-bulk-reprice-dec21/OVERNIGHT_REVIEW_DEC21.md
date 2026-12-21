@@ -2,6 +2,8 @@
 
 **Nothing deployed.** [Review the combined no-reprice build (#111)](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/111). It shows verified playing time and LOG points separately, uses the same verified player in Position Leaders and Add Player, stops editorial labels from moving a canonical price, and refreshes a saved basket atomically. All 565 static and 661 hydrated quotes stayed unchanged. The same usage view can now take a verified weekly data-only update, instead of needing a code change to move past W14. The 1,628 public Free Agent Board outputs, 25 repo regression groups and actual mobile/desktop browser tests passed. Alternatively, review narrower #106 display, #110 pricing-input separation, or #103 saved-quote changes individually, not in addition to this same stack.
 
+The help text and summary now distinguish season workload from short-term snap changes. The [legacy Team Needs audit](overnight-team-needs/README.md) is explicitly separate: that depth heuristic still uses historical tags, not price or verified usage.
+
 ## Reprice decisions
 
 | Player | Live FV | Best review result | Why |
