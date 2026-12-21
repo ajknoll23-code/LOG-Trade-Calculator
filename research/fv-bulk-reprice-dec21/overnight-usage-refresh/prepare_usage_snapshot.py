@@ -47,6 +47,7 @@ def build(census,source_revision,preflight,summary,asof):
         pct,recent=micro(p['mean_pct_active_games']),micro(p['recent3_active_pct'])
         if (played>0 and not(all(type(v) is int and 0<v<=10000 for v in (pct,recent)))) or (played==0 and (pct is not None or recent is not None)):
             raise ValueError('invalid snap unit geometry')
+        if high and recent<8000:raise ValueError('full-time usage requires at least 80% in recent active games')
         points=micro(p['pts_per_active_game'])
         if points is not None and not (played>0 and -2000<=points<=15000):
             raise ValueError('impossible LOG scoring display')
@@ -55,7 +56,7 @@ def build(census,source_revision,preflight,summary,asof):
         rows.append((i,sp,played,observed,pct,recent,high,last,points,kind))
     expected=sum(x['game_record'] for x in summary['by_position'].values())
     if len(rows)!=expected or len({p[0] for p in rows})!=expected:raise ValueError('no duplicate or dropped exact player rows allowed')
-    ptr=f'trade_observed_usage_{year}_w{week}.json'
+    ptr=f'trade_observed_usage_v2_{year}_w{week}.json'
     data=encode({'schema_version':2,'season':year,'through_week':week,'purpose':TABLE_KIND,
        'source_revision':source_revision,'rows':sorted(rows)})
     meta={'manifest_schema_version':1,'season':year,'through_week':week,'purpose':TABLE_KIND,'file':ptr,

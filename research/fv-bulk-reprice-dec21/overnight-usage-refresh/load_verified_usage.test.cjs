@@ -21,10 +21,10 @@ test('exact W14 content, distinct snap vs all-action scoring, no price field',as
 });
 test('partial or stale artifact can never unlock a different manifest',async()=>{
  const dest=p.pathFor(manifest,testDate);
- assert.equal(dest,'./data/trade_observed_usage_2026_w14.json');
+ assert.equal(dest,'./data/trade_observed_usage_v2_2026_w14.json');
  assert.throws(()=>p.pathFor({...manifest,file:'https://elsewhere.example/w14.json'},testDate));
  assert.throws(()=>p.pathFor(manifest,testDate-86400000));
- const next={...manifest,through_week:15,file:'trade_observed_usage_2026_w15.json'};
+ const next={...manifest,through_week:15,file:'trade_observed_usage_v2_2026_w15.json'};
  await assert.rejects(p.verify(next,bytes,webcrypto,testDate),/identity/);
  const b=Buffer.from(bytes);b[28]^=1;
  await assert.rejects(p.verify(manifest,b,webcrypto,testDate),/mismatch/);

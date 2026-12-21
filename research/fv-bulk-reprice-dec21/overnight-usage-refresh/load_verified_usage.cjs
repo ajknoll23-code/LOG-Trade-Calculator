@@ -14,7 +14,7 @@ function pathFor(expected,now){
  const checked=new Date(expected.closed_week_as_of_utc);
  if(!Number.isFinite(checked.getTime())||checked.toISOString().replace('.000Z','Z')!==expected.closed_week_as_of_utc||
     checked.getTime()>now||![expected.season,expected.season+1].includes(checked.getUTCFullYear()))throw Error('invalid usage cutoff');
- const file='trade_observed_usage_'+expected.season+'_w'+expected.through_week+'.json';
+ const file='trade_observed_usage_v2_'+expected.season+'_w'+expected.through_week+'.json';
  if(expected.file!==file)throw Error('not the exact dated usage artifact');
  return './data/'+file;
 }

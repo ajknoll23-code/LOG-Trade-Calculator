@@ -3,7 +3,7 @@ import argparse,csv,hashlib,json,re
 from collections import Counter,defaultdict
 from pathlib import Path
 from statistics import mean,median
-CUT=14
+FROZEN_CUT=14
 POS=('QB','RB','WR','TE','DL','LB','DB','K')
 LABELS=('Elite','Every-Down','Starter','Rotational','Understudy','Depth','Speculative')
 LOW={'Rotational','Understudy','Depth','Speculative'}
@@ -60,7 +60,7 @@ def crosswalk(sources,d,bundle):
         if not(g and p and f['rev_g'][g]=={i} and f['rev_p'][p]=={i}) or i in conflicts|frozen_holds:continue
         if i in indexed and indexed[i]!=g:continue
         yield i,(g,p)
-def windows(rows,unit):
+def windows(rows,unit,cut):
     seq=[(w,team,n,p) for w,(team,*z) in sorted(rows.items()) for n,p in [z[('offense','defense','st').index(unit)]]]
     active=[x for x in seq if x[2]>0]
     r=seq[-3:]
@@ -70,7 +70,7 @@ def windows(rows,unit):
     if not seq: s='no_verified_2026_game_row'
     elif not active: s='verified_rows_no_snaps_on_this_unit'
     elif len(r)<3: s='under_three_observed_games'
-    elif CUT-seq[-1][0]>2: s='last_observed_game_more_than_two_weeks_ago'
+    elif cut-seq[-1][0]>2: s='last_observed_game_more_than_two_weeks_ago'
     elif len(v6)>=4 and heavy>=4 and v3>=.80:s='sustained_high_participation'
     elif v3>=.80:s='recent_high_not_yet_sustained'
     elif v3>=.45:s='shared_participation'
@@ -101,13 +101,39 @@ def replay_participation(ledger, linked, pos_by_id, last_week):
         if e:result[pos]={'n_player_games':len(e),'n_players':len(who),
            'MAE_percentage_points':dict(zip(('last_observed','last3_observed','season_to_date'),[round(100*mean(z),3) for z in zip(*e)]))}
     return result
-def census(root,sources,shadow,captured,d):
-    b=load(d/'ALL_PLAYER_INPUTS_W14_DEC21.json')
-    assert b['season']==2026 and b['through_completed_week']==14
+def file_sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def require_week_receipt(sources,cut,preflight):
+    if (not preflight or preflight.get('consistent_closed_week') is not True or
+        (preflight.get('season'),preflight.get('week'))!=(2026,cut) or
+        preflight.get('official_results_present')!=preflight.get('scheduled_games') or
+        any(preflight.get(k) for k in ('missing_official_result','completed_club_games_missing_scoring_coverage',
+          'completed_club_games_missing_PFR_coverage','conflict_count'))):
+        raise ValueError('all completed games need exact preflight coverage before building usage')
+    hashes=preflight.get('source_sha256',{})
+    for k,n in [('games','games.csv'),('snaps','snaps.csv')]:
+        if file_sha(sources/n)!=hashes.get(k):raise ValueError('preflight and census source files differ: '+k)
+def census(root,sources,shadow,captured,d,bundle=None,cut=FROZEN_CUT,preflight=None):
+    if preflight is not None or cut!=FROZEN_CUT:
+        require_week_receipt(sources,cut,preflight)
+    if cut!=FROZEN_CUT and bundle is None:raise ValueError('explicit later-week football input bundle is required')
+    b=bundle if bundle is not None else load(d/'ALL_PLAYER_INPUTS_W14_DEC21.json')
+    if (b.get('season'),b.get('through_completed_week'))!=(2026,cut):
+        raise ValueError('football input bundle vintage mismatch')
+    if cut!=FROZEN_CUT:
+        sh=b.get('input_content_hashes',{})
+        for k,n in [('games.csv','games.csv'),('snap-2026.csv','snaps.csv')]:
+            if sh.get(k)!=file_sha(sources/n):raise ValueError('football input bundle and census source files differ: '+k)
+        if b.get('quote_identity_revision')!=captured.get('pinned_git_source'):
+            raise ValueError('later-week input and captured quote revisions differ')
     q={r['id']:r for r in captured['verified_player_quotes']}
-    assert len(q)==b['exact_quotes']==653 and len(shadow['fullBoard'])==b['runtime_quotes']==661
+    assert len(q)==b['exact_quotes']==captured['exact_unique_sleeper_id_count']
+    assert len(shadow['fullBoard'])==b['runtime_quotes']==captured['runtime_quote_count']
+    if cut==FROZEN_CUT:
+        assert len(q)==653 and len(shadow['fullBoard'])==661
     cross=dict(crosswalk(sources,d,b))
-    this,published=official(sources,2026,CUT)
+    this,published=official(sources,2026,cut)
+    if preflight is not None and published['game_count']!=preflight.get('cumulative_completed_regular_games'):
+        raise ValueError('official cumulative fixture count conflicts with preflight')
     past,receipt25=official(sources,2025,18)
     m={r['sleeper_id']:r for r in b['football_inputs']}
     actual={r['sleeper_id']:r for r in b['other_verified_actuals_no_forecast']}
@@ -123,7 +149,7 @@ def census(root,sources,shadow,captured,d):
         else:
             verified=cross.get(i);reason='exact_crosswalk_verified' if verified else 'NFL_identity_missing_or_conflicting'
         pid=(verified or ('',''))[1]
-        seq,active,recent,v3,high6,usage=windows(this.get(pid,{}),unit)
+        seq,active,recent,v3,high6,usage=windows(this.get(pid,{}),unit,cut)
         ppg=recent_ppg=prior_ppg=ppa=None
         pp_source='no_matched_LOG_points_summary'
         if i in m and pid and active and m[i]['active_games']['completed_weeks_to_date']==len(active):
@@ -131,7 +157,7 @@ def census(root,sources,shadow,captured,d):
             ppg,recent_ppg,prior_ppg=pp['completed_weeks_to_date'],pp['recent'],pp['prior_season'] if k0['active_games']['prior_season'] else None
             assert abs(mean(r[3] for r in active)-k0['offensive_or_defensive_snap_share']['completed_weeks_to_date'])<.0001
             ppa=round(100*ppg*len(active)/sum(r[2] for r in active),2)
-            pp_source='frozen_W14_LOG_points_same_active_unit_games'
+            pp_source=f'frozen_W{cut}_LOG_points_same_active_unit_games'
         elif i in actual and pid and len(active)==actual[i]['active_games_for_this_unit']:
             ppg=actual[i]['LOG_PPG_all_actions_in_these_games']
             pp_source='actual_only_all_actions_no_efficiency_estimate'
@@ -146,7 +172,7 @@ def census(root,sources,shadow,captured,d):
         elif x['runtimeOnly'] and (raw is None or raw<=.15):dependency='runtime_floor_ignores_labels'
         elif x['roleOnlySpread']>0:dependency='label_could_change_price_not_active_at_current_tag'
         else:dependency='label_invariant_in_test'
-        prev_active=windows(past.get(pid,{}),unit)[1]
+        prev_active=windows(past.get(pid,{}),unit,18)[1]
         row=dict(sleeper_id=i,key=k,pos=p,live_role=x['role'],position_unit=unit,old_FV=x['fv'],raw_production=raw,used_production=x['productionMultiplier'],
           serialized_role_origin='runtime_depth_or_speculative' if x['runtimeOnly'] else 'curated',
           pricing_dependency=dependency,role_only_max_spread=x['roleOnlySpread'],
@@ -166,7 +192,7 @@ def census(root,sources,shadow,captured,d):
           earlier_input_hold=no_input.get(i),label_usage_conflict=(p!='K' and (usage=='sustained_high_participation' and x['role'] in LOW or
              usage=='limited_participation' and x['role'] in {'Every-Down','Elite'})))
         rows.append(row)
-    assert len(rows)==len({r['key'] for r in rows})==661
+    assert len(rows)==len({r['key'] for r in rows})==captured['runtime_quote_count']
     pstats={}
     for p in POS:
         group=[r for r in rows if r['pos']==p]
@@ -177,17 +203,21 @@ def census(root,sources,shadow,captured,d):
         pstats[p]={'quotes':len(group),'game_record':sum(bool(r['n_2026_observed_game_rows']) for r in group),
            'positive_unit':sum(bool(r['n_2026_games_with_unit_snaps']) for r in group),'tag_priced_now':sum(r['pricing_dependency'].startswith('active_') for r in group),
            'label_usage_conflicts':sum(r['label_usage_conflict'] for r in group)}
-    cov={'season':2026,'cut':CUT,'source_game_receipts':{'2026':published,'2025':receipt25},
+    cov={'season':2026,'cut':cut,'source_game_receipts':{'2026':published,'2025':receipt25},
          'identity_verified':sum(r['participation_receipt']=='exact_crosswalk_verified' for r in rows),'by_position':pstats,
          'usage':dict(Counter(r['observed_unit_usage'] for r in rows)),
          'pricing_dependency':dict(Counter(r['pricing_dependency'] for r in rows)),
          'positive_unit_but_no_production_input':sum(bool(r['n_2026_games_with_unit_snaps']) and r['raw_production'] is None for r in rows),
-         'next_observed_game_walk_forward':{str(y):replay_participation(s,cross,{i:r['pos'] for i,r in q.items()},n) for y,s,n in ((2025,past,18),(2026,this,14))}}
+         'next_observed_game_walk_forward':{str(y):replay_participation(s,cross,{i:r['pos'] for i,r in q.items()},n) for y,s,n in ((2025,past,18),(2026,this,cut))}}
     return rows,cov
 def main():
     p=argparse.ArgumentParser()
     for k in ('root','sources','shadow','quotes','out','receipt'):p.add_argument(k,type=Path)
-    a=p.parse_args();rows,z=census(a.root,a.sources,load(a.shadow),load(a.quotes),Path(__file__).resolve().parent)
+    p.add_argument('--week',type=int,choices=range(14,19),default=FROZEN_CUT)
+    p.add_argument('--football-bundle',type=Path)
+    p.add_argument('--preflight',type=Path)
+    a=p.parse_args();rows,z=census(a.root,a.sources,load(a.shadow),load(a.quotes),Path(__file__).resolve().parent,
+      load(a.football_bundle) if a.football_bundle else None,a.week,load(a.preflight) if a.preflight else None)
     with a.out.open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator='\n');w.writeheader();w.writerows(rows)
     a.receipt.write_text(json.dumps(z,indent=2,allow_nan=False)+'\n')
