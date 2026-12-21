@@ -24,6 +24,8 @@ The [joint named-case replay](overnight-named-book/README.md) verifies Bryce, Je
 
 One separate [provisional-price audit](overnight-prior-retirement/README.md) found an unusually clear relative error: Malachi Fields is 1,004 and Deion Burks 1,676 despite Fields outscoring Burks more than threefold even after taking away Fields’ two best games. A budget-neutral native test at 1,510 / 1,170 corrected that order with other prices unchanged. These are review levels, not validated point prices.
 
+An [exhaustive two-player cutover test](overnight-pair-cutover/README.md) found that moving Fields and Burks less reduces overall verdict churn but does not remove the package cliff: the biggest premium jump was about 7,569 FV even when testing the two at parity. This is why the relative-price correction and the package rule must be reviewed separately.
+
 The [broad order audit](overnight-rank-inversions/README.md) found 84 close, same-position rank flips. Both internal point models favored the new order in 69, the old order in 10, and split in 5. That clarifies where the bulk proposal needs pair-by-pair review; it isn't an external out-of-sample result.
 
 A separate [time-ordered role forecast](overnight-role-persistence/README.md) improved next-game and next-three snap probability in 2024 and 2025 using actual usage only. That supports further validation of a short-term workload cue, not a dynasty-price adjustment.
