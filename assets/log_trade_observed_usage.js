@@ -27,7 +27,8 @@
     if(!r||r.pos!==pos)return null;
     const week='2026 W14', unit=units[pos];
     if(!r.played)return {usage:`No ${unit} snaps in ${r.observed} recorded game${r.observed===1?'':'s'}`, scoring:null, week};
-    const badge=r.high?'Full-time usage · ':'';
+    // A recent full-time stretch does not make the season-average full time.
+    const badge=r.high&&r.percent>=8000?'Full-time usage · ':'';
     const games=`${r.played} game${r.played===1?'':'s'}`;
     const change=r.played>=3&&Math.abs(r.percent-r.recent)>=500
       ? ` · ${Math.round(r.recent/100)}% last 3 active games` : '';

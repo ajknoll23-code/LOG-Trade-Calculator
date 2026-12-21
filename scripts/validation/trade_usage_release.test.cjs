@@ -2,6 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {createHash,webcrypto}=require('node:crypto'),fs=require('node:fs'),p=require('node:path');
 const r=require('../../assets/log_trade_usage_release.js');
+const fallback=require('../../assets/log_trade_observed_usage.js');
 const dir=p.resolve(__dirname,'../../data');
 const manifest=JSON.parse(fs.readFileSync(p.join(dir,'trade_observed_usage_manifest.json')));
 const bytes=fs.readFileSync(p.join(dir,manifest.file));
@@ -63,4 +64,30 @@ test('a late fallback or older response cannot replace newer verified evidence',
  assert.equal(r.select(c,b),c);
  assert.equal(r.select(c,{...c,asOf:'2026-12-22T13:00:00Z'}),c);
  assert.equal(r.select(c,null),c);
+});
+
+test('recent workload growth never turns sub-80 percent season usage into a blanket role',async()=>{
+ const snap=await r.verify(manifest,bytes,webcrypto,now);
+ const pinned=fallback.parse(old);
+ const cases=source.rows.filter(x=>x[6]&&x[4]<8000);
+ assert.equal(cases.length,19);
+ for(const [id,pos,played,observed,pct,recent] of cases){
+  const display=r.describe(snap,id,pos);
+  assert.deepEqual(display,fallback.presentation(pinned,id,pos));
+  assert.doesNotMatch(display.usage,/Full-time/);
+  if(Math.abs(pct-recent)>=500)assert.match(display.usage,new RegExp(String(Math.round(recent/100))+'% last 3 active games'));
+ }
+ const jordan=cases.find(x=>x[4]===4845);
+ assert.match(r.describe(snap,jordan[0],jordan[1]).usage,/48% defensive snaps · 11 games · 100% last 3 active games/);
+ assert.match(r.describe(snap,'4118','LB').usage,/Full-time usage · 99% defensive snaps/);
+});
+
+test('public valuation methodology distinguishes workload, quotes and the separate Team Needs view',()=>{
+ const html=fs.readFileSync(p.join(dir,'../index.html'),'utf8');
+ const start=html.indexOf('How values are calculated · model information');
+ const h=html.slice(start,html.indexOf('</details>',start));
+ assert.match(h,/Snap share and LOG points are shown separately/);
+ assert.match(h,/Changing someone’s workload label does not add/);
+ assert.match(h,/Team Needs view retains its historical depth rules/);
+ assert.doesNotMatch(h,/Role tier|Elite → Every-down starter/);
 });

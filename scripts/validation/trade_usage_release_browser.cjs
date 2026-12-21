@@ -76,6 +76,15 @@ async function load(br,width,scenario){
   if(exp===15){assert.match(usage,/88% defensive snaps/);assert.match(usage,/2026 W15/);assert.match(usage,/10.6 LOG PPG/);}
   else if(exp===14){assert.match(usage,/99% defensive snaps/);assert.match(usage,/2026 W14/);assert.match(usage,/9.9 LOG PPG/);}
   else assert.match(usage,/Verified usage unavailable/);
+  if(scenario==='reviewed-w14'){
+   await page.locator('.side-b .ui21-add-launcher-btn').filter({hasText:'Player'}).click();
+   await page.locator('#pname-B').fill('Jordan Howd');
+   await page.locator('#suggest-B .suggest-item').filter({hasText:'Jordan Howden'}).first().click();
+   const howden=await page.locator('#sidesWrap .asset-row').filter({hasText:'Jordan Howden'})
+      .locator('[data-trade-observed-usage]').textContent();
+   assert.match(howden,/48% defensive snaps · 11 games · 100% last 3 active games/);
+   assert.doesNotMatch(howden,/Full-time/);
+  }
   if(scenario==='clock-rejects-w15')assert.deepEqual(pending,[]);
   if(scenario==='bad-w15')assert.equal(pending.length,1);
   const out=await page.evaluate(()=>({asset:state.A.map(a=>[a.quoteSleeperId,a.value]),

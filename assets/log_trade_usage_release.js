@@ -54,7 +54,7 @@ function describe(snapshot,id,pos){
  const stale=x.last<snapshot.week-2 ? ` · last recorded W${x.last}` : '';
  const usage=x.played===0?
   `No ${unit} snaps in ${x.observed} recorded game${x.observed===1?'':'s'}`:
-  `${x.high?'Full-time usage · ':''}${Math.round(x.pct/100)}% ${unit} snaps · ${x.played} game${x.played===1?'':'s'}${change}${stale}`;
+  `${x.high&&x.pct>=8000?'Full-time usage · ':''}${Math.round(x.pct/100)}% ${unit} snaps · ${x.played} game${x.played===1?'':'s'}${change}${stale}`;
  return {usage, scoring:x.points===null?null:`${(x.points/100).toFixed(1)} LOG PPG${x.kind==='all_actions'?' (all actions)':''}`,
    week:`${snapshot.season} W${snapshot.week}`};
 }
