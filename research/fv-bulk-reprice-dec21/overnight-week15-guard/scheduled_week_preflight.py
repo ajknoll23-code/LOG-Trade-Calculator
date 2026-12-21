@@ -10,7 +10,9 @@ def rows(p):
  with p.open(newline='') as f:return list(csv.DictReader(f))
 def checksum(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def run(a):
- g=[r for r in rows(a.games) if r['season']==str(a.season) and r['game_type']=='REG' and r['week']==str(a.week)]
+ all_games=[r for r in rows(a.games) if r['season']==str(a.season) and r['game_type']=='REG']
+ g=[r for r in all_games if r['week']==str(a.week)]
+ cumulative=sum(int(r['week'])<=a.week and bool(r['home_score'] and r['away_score']) for r in all_games)
  expected=a.expected_games or {(2026,14):15,(2026,15):16}.get((a.season,a.week))
  assert expected and len(g)==expected and len({r['game_id'] for r in g})==expected, 'Scheduled slate is incomplete or lacks an independent expected count'
  sides={}
@@ -55,7 +57,7 @@ def run(a):
         'scope':'named game receipt only; not a complete-week price update'} for k,name in CASES.items()
     if k in dedup and k not in conflicting}
  return {'season':a.season,'week':a.week,'consistent_closed_week':accept,'scheduled_games':len(g),
-         'official_results_present':len(g)-len(missing_games),'missing_official_result':missing_games,
+         'official_results_present':len(g)-len(missing_games),'cumulative_completed_regular_games':cumulative,'missing_official_result':missing_games,
          'completed_club_games_missing_scoring_coverage':missing_score,
          'completed_club_games_missing_PFR_coverage':missing_snap,
          'conflict_count':len(conflicting),'conflicts':sorted(set(conflicting)),

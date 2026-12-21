@@ -1,0 +1,19 @@
+# LOG overnight review: role labels and the reprice
+
+**Nothing deployed.** [Review the combined no-reprice build (#111)](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/111). It shows verified playing time and LOG points separately, uses the same verified player in Position Leaders and Add Player, stops editorial labels from moving a canonical price, and refreshes a saved basket atomically. All 565 static and 661 hydrated quotes stayed unchanged. The 1,628 public Free Agent Board outputs, 25 repo regression groups and actual mobile/desktop browser tests passed. Alternatively, review narrower #106 display, #110 pricing-input separation, or #103 saved-quote changes individually, not in addition to this same stack.
+
+## Reprice decisions
+
+| Player | Live FV | Best review result | Why |
+| --- | ---: | --- | --- |
+| **Bryce Young** | 3,946 | **4,259** model center; **4,210–4,350** review band | 19.39 LOG PPG and 97% snaps through W14, QB job runway and same-format pricing context. No role relabel. The broader QB method lost its newest full holdout. [QB draft](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/107) |
+| **Jeremiah Trotter Jr.** | 852 | **1,714 if the bigger role sticks**, not an unconditional quote | With at least one of Baun/Campbell out he averaged 21.15 LOG points and 97.2% of snaps in five healthy appearances; with both on the field he averaged 2.58 and 13.0% across six games. His per-snap scoring was broadly similar. [IDP draft](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/108) |
+| **Alex Anzalone** | 2,407 | **Keep 2,407** in this review | 99% of defensive snaps is full-time, but 9.9 LOG PPG and 63rd of 74 comparable LBs on per-snap scoring does not earn an elite bonus. |
+| **Emmett Johnson** | 1,077 | **1,428 peer test**; hold publication | There is more production than his fallback recognizes, but one carry in each of the last two W14-or-earlier games. [Offense study](overnight-sparse-offense/README.md) |
+| **Jeanty and Bijan** | 7,035 / 7,810 | **Keep both** | Removing the literal Elite-linked youth policy abruptly cuts their quotes. An age-aware forecast has some support; a fixed replacement premium does not. [RB draft](https://github.com/ajknoll23-code/LOG-Trade-Calculator/pull/109) |
+
+The 77-price [Week 14 test board](W14_REPRICE_DEC21.md) remains research, not a ship list. No model validated absolute trade prices for everyone. The strongest measurable changes were specific: check an individual production or job change, leave uncertain or unstable roles provisional, and keep raw Fair Value separate from the package verdict. A targeted package stress test still creates extreme jumps; refreshing saved quotes together eliminates mixed-price writes but not the underlying premium cliff. [Boundary and cutover results](overnight-release-check/README.md)
+
+## Next approval
+
+Approve the **no-reprice build** first if the usage and guardrail changes look right. Keep numeric candidates in review until the Week 15 refresh has a complete slate and we can show what the new results actually change. The initial [Week 15 preflight](overnight-week15-guard/WEEK15_PARTIAL_PREFLIGHT_DEC21.json) found 15/16 final scores and incomplete PFR snaps, so it did not alter the W14 draft. The named Bryce (32.70) and Trotter (22.25 while Baun was still out) official W15 points support inspecting their cases, not sneaking a partial extra game into the model.

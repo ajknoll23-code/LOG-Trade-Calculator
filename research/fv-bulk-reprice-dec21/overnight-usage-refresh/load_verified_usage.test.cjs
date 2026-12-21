@@ -1,0 +1,40 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{webcrypto,createHash}=require('node:crypto'),fs=require('fs');
+const p=require('./load_verified_usage.cjs');
+const dir=process.env.LOG_USAGE_FIXTURE_DIR;
+if(!dir)throw Error('set LOG_USAGE_FIXTURE_DIR to the staged fixture');
+const manifest=JSON.parse(fs.readFileSync(dir+'/trade_observed_usage_manifest.json'));
+const bytes=fs.readFileSync(dir+'/'+manifest.file);
+const testDate=Date.parse('2026-12-21T07:35:00Z');
+const text=x=>Buffer.from(JSON.stringify(x));
+const sha=x=>createHash('sha256').update(x).digest('hex');
+test('exact W14 content, distinct snap vs all-action scoring, no price field',async()=>{
+ const a=await p.verify(manifest,bytes,webcrypto,testDate);
+ assert.equal(a.rows.size,617);
+ const anz=p.describe(a,'4118','LB');
+ assert.match(anz.usage,/Full-time usage · 99% defensive snaps/);
+ assert.equal(anz.scoring,'9.9 LOG PPG');
+ assert.match(p.describe(a,'12530','WR').scoring,/all actions/);
+ assert.equal(p.describe(a,'12530','DB'),null);
+ assert.equal(p.describe(a,'999999999','LB'),null);
+ assert(a.rows.size===manifest.row_count&&[...a.rows.values()].every(x=>!Object.hasOwn(x,'FV')));
+});
+test('partial or stale artifact can never unlock a different manifest',async()=>{
+ const dest=p.pathFor(manifest,testDate);
+ assert.equal(dest,'./data/trade_observed_usage_2026_w14.json');
+ assert.throws(()=>p.pathFor({...manifest,file:'https://elsewhere.example/w14.json'},testDate));
+ assert.throws(()=>p.pathFor(manifest,testDate-86400000));
+ const next={...manifest,through_week:15,file:'trade_observed_usage_2026_w15.json'};
+ await assert.rejects(p.verify(next,bytes,webcrypto,testDate),/identity/);
+ const b=Buffer.from(bytes);b[28]^=1;
+ await assert.rejects(p.verify(manifest,b,webcrypto,testDate),/mismatch/);
+});
+test('duplicate or future-week player even with matching hash fails closed',async()=>{
+ const m=JSON.parse(bytes);
+ m.rows[1]=[...m.rows[0]];
+ const b=text(m);
+ await assert.rejects(p.verify({...manifest,sha256:sha(b)},b,webcrypto,testDate),/observed player data/);
+ const z=JSON.parse(bytes);z.rows[0][7]=15;
+ const c=text(z);
+ await assert.rejects(p.verify({...manifest,sha256:sha(c)},c,webcrypto,testDate),/observed player data/);
+});
