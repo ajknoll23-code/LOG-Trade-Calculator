@@ -7,7 +7,7 @@
 - Production files mutated: **0**
 - Deployment authorized: **No**
 - Frozen candidate matrix: **120 V2 variants + deployed control**
-- Completed consecutive weeks: **14**
+- Completed consecutive weeks: **15**
 
 ## Frozen protocol
 
@@ -27,9 +27,9 @@
 
 ## Completed outcome state
 
-- Outcome refresh: `2026-12-16T15:12:53.538205Z`
-- Completed weeks recognized: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]**
-- Consecutive prefix used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]**
+- Outcome refresh: `2026-12-22T20:44:42.413251Z`
+- Completed weeks recognized: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]**
+- Consecutive prefix used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]**
 
 ## weeks_1_to_4
 
@@ -131,25 +131,25 @@ Phase-8 monitoring reference rank: **64 / 121**
 | 9 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.646471 | 0.030299 | 0.735326 |
 | 10 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.64646 | 0.030288 | 0.734766 |
 
-## weeks_1_to_14
+## weeks_1_to_15
 
-Weeks: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]**  
-Active normal-candidate players: **505**  
-Deployed control rank: **100 / 121**  
+Weeks: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]**  
+Active normal-candidate players: **506**  
+Deployed control rank: **94 / 121**  
 Phase-8 monitoring reference rank: **68 / 121**
 
 | Rank | Variant | FP wt | History wt | Ranks | Floor | Primary Spearman | Δ vs deployed | Pairwise |
 |---:|---|---:|---:|---|---:|---:|---:|---:|
-| 1 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.637076 | 0.025853 | 0.732669 |
-| 2 | `fp_0.75__history_0.25__documented__floor_0.20` | 75% | 25% | documented | 0.20 | 0.636536 | 0.025313 | 0.733937 |
-| 3 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.635413 | 0.02419 | 0.730249 |
-| 4 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.635258 | 0.024035 | 0.730697 |
-| 5 | `fp_0.75__history_0.25__evidence_hybrid__floor_0.15` | 75% | 25% | evidence_hybrid | 0.15 | 0.635012 | 0.023789 | 0.732849 |
-| 6 | `fp_1.00__history_0.25__documented__floor_0.15` | 100% | 25% | documented | 0.15 | 0.634833 | 0.02361 | 0.731965 |
-| 7 | `fp_0.25__history_0.25__documented__floor_0.20` | 25% | 25% | documented | 0.20 | 0.634496 | 0.023273 | 0.73349 |
-| 8 | `fp_1.00__history_0.25__documented__floor_0.20` | 100% | 25% | documented | 0.20 | 0.634488 | 0.023265 | 0.732846 |
-| 9 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.634257 | 0.023034 | 0.730993 |
-| 10 | `fp_0.50__history_0.45__documented__floor_0.05` | 50% | 45% | documented | 0.05 | 0.634122 | 0.022899 | 0.729415 |
+| 1 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.641117 | 0.024115 | 0.734869 |
+| 2 | `fp_0.75__history_0.25__documented__floor_0.20` | 75% | 25% | documented | 0.20 | 0.640538 | 0.023536 | 0.73628 |
+| 3 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.639699 | 0.022697 | 0.732322 |
+| 4 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.639298 | 0.022296 | 0.732791 |
+| 5 | `fp_0.75__history_0.25__evidence_hybrid__floor_0.15` | 75% | 25% | evidence_hybrid | 0.15 | 0.639087 | 0.022085 | 0.734724 |
+| 6 | `fp_1.00__history_0.25__documented__floor_0.15` | 100% | 25% | documented | 0.15 | 0.638809 | 0.021807 | 0.734309 |
+| 7 | `fp_0.25__history_0.25__documented__floor_0.20` | 25% | 25% | documented | 0.20 | 0.638517 | 0.021515 | 0.735592 |
+| 8 | `fp_1.00__history_0.25__documented__floor_0.20` | 100% | 25% | documented | 0.20 | 0.638499 | 0.021497 | 0.735266 |
+| 9 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.638255 | 0.021253 | 0.732906 |
+| 10 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.638055 | 0.021053 | 0.733348 |
 
 ## Stability
 

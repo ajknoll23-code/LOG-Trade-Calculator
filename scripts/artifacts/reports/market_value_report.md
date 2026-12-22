@@ -16,36 +16,36 @@ Policy SHA256: `f40340a475829d6b0d5b3f63ab25dcf9be976749a307710fd0fc67f602702959
 
 | Player | Pos | Fundamental | Market | Δ | Market rank |
 |---|---|---:|---:|---:|---:|
-| fernando mendoza | QB | 2,182 | 9,497 | +7,315 | 1.0 |
-| sonny styles | LB | 3,277 | 7,938 | +4,661 | 2.0 |
-| kc concepcion | WR | 2,111 | 6,578 | +4,467 | 6.0 |
-| jahmyr gibbs | RB | 9,497 | 5,336 | -4,161 | 23.0 |
-| malik davis | RB | 838 | 4,843 | +4,005 | 49.0 |
-| bijan robinson | RB | 7,938 | 4,152 | -3,786 | 84.0 |
-| kenyon sadiq | TE | 1,328 | 5,013 | +3,685 | 40.0 |
-| ty simpson | QB | 1,169 | 4,670 | +3,501 | 58.0 |
-| ashton jeanty | RB | 7,035 | 3,571 | -3,464 | 138.0 |
-| dj giddens | RB | 737 | 4,109 | +3,372 | 86.0 |
-| dorian williams | LB | 2,466 | 5,829 | +3,363 | 11.0 |
+| fernando mendoza | QB | 2,341 | 9,497 | +7,156 | 1.0 |
+| sonny styles | LB | 3,506 | 7,803 | +4,297 | 2.0 |
+| jahmyr gibbs | RB | 9,497 | 5,296 | -4,201 | 23.0 |
+| kc concepcion | WR | 2,445 | 6,578 | +4,133 | 6.0 |
+| malik davis | RB | 833 | 4,825 | +3,992 | 49.0 |
+| bijan robinson | RB | 7,803 | 4,101 | -3,702 | 84.0 |
+| kenyon sadiq | TE | 1,381 | 5,014 | +3,633 | 40.0 |
+| ashton jeanty | RB | 7,035 | 3,585 | -3,450 | 138.0 |
+| ty simpson | QB | 1,235 | 4,670 | +3,435 | 58.0 |
+| dorian williams | LB | 2,466 | 5,823 | +3,357 | 11.0 |
+| dj giddens | RB | 737 | 4,089 | +3,352 | 86.0 |
 | malik willis | QB | 3,697 | 7,030 | +3,333 | 4.0 |
-| jihaad campbell | LB | 2,527 | 5,847 | +3,320 | 10.0 |
-| christian watson | WR | 4,480 | 1,169 | -3,311 | 422.0 |
-| devin singletary | RB | 664 | 3,966 | +3,302 | 100.0 |
-| devin lloyd | LB | 4,613 | 1,328 | -3,285 | 404.0 |
-| tyrel dodson | LB | 4,295 | 1,013 | -3,282 | 456.0 |
-| drake london | WR | 5,847 | 2,579 | -3,268 | 276.0 |
-| chris olave | WR | 5,406 | 2,161 | -3,245 | 333.0 |
-| kaelon black | RB | 885 | 4,083 | +3,198 | 90.0 |
-| arvell reese | LB | 2,662 | 5,823 | +3,161 | 12.0 |
-| jake golday | LB | 1,162 | 4,277 | +3,115 | 77.0 |
-| elijah arroyo | TE | 683 | 3,744 | +3,061 | 121.0 |
-| kendrick bourne | WR | 1,093 | 4,088 | +2,995 | 88.0 |
-| xavier worthy | WR | 2,767 | 5,756 | +2,989 | 13.0 |
-| nick bolton | LB | 5,297 | 2,335 | -2,962 | 310.0 |
+| devin singletary | RB | 659 | 3,966 | +3,307 | 100.0 |
+| drake london | WR | 5,847 | 2,575 | -3,272 | 276.0 |
+| xavier worthy | WR | 2,493 | 5,756 | +3,263 | 13.0 |
+| christian watson | WR | 4,480 | 1,229 | -3,251 | 422.0 |
+| devin lloyd | LB | 4,613 | 1,364 | -3,249 | 404.0 |
+| tyrel dodson | LB | 4,295 | 1,061 | -3,234 | 456.0 |
+| jihaad campbell | LB | 2,640 | 5,847 | +3,207 | 10.0 |
+| kaelon black | RB | 881 | 4,072 | +3,191 | 90.0 |
+| chris olave | WR | 5,406 | 2,222 | -3,184 | 333.0 |
+| jake golday | LB | 1,175 | 4,221 | +3,046 | 77.0 |
+| elijah arroyo | TE | 702 | 3,699 | +2,997 | 121.0 |
+| kendrick bourne | WR | 1,093 | 4,087 | +2,994 | 88.0 |
+| nick bolton | LB | 5,297 | 2,341 | -2,956 | 310.0 |
 | micah parsons | DL | 3,933 | 6,871 | +2,938 | 5.0 |
-| azeez alshaair | LB | 4,018 | 1,095 | -2,923 | 434.0 |
-| rhamondre stevenson | RB | 2,335 | 5,252 | +2,917 | 28.0 |
-| rueben bain | DL | 1,958 | 4,853 | +2,895 | 47.0 |
+| rhamondre stevenson | RB | 2,322 | 5,240 | +2,918 | 28.0 |
+| azeez alshaair | LB | 4,018 | 1,114 | -2,904 | 434.0 |
+| jonathon brooks | RB | 2,589 | 5,435 | +2,846 | 19.0 |
+| taylen green | QB | 1,258 | 4,042 | +2,784 | 91.0 |
 
 ## Deployed policy
 

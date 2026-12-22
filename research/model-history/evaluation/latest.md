@@ -5,13 +5,13 @@ Protocol SHA256: `b6e66793b947e629d8ea238663fc4ab9e94dc7fb6c6b52495ac1207451ba0b
 
 ## Status
 
-- Snapshots seen: **53**
-- Prediction states after deduplication: **34**
+- Snapshots seen: **57**
+- Prediction states after deduplication: **38**
 - Deduplicated repeated snapshots: **19**
 - Outcome identity coverage: **100.0%**
-- Completed realized weeks available: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]**
-- Evaluated snapshot/horizon combinations: **46**
-- Pending snapshot/horizon combinations: **52**
+- Completed realized weeks available: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]**
+- Evaluated snapshot/horizon combinations: **57**
+- Pending snapshot/horizon combinations: **46**
 
 ## Frozen V1 leakage rules
 
@@ -62,11 +62,22 @@ The scoring period containing a snapshot is excluded. Fixed 4-week and 8-week ho
 | 2026-10-06T20:06:49.786634Z | 5 | future_4w | 0.516 | 0.689 | 0.439 | 485 |
 | 2026-10-06T20:06:49.786634Z | 5 | future_8w | 0.551 | 0.698 | 0.467 | 514 |
 | 2026-10-07T19:34:40.907471Z | 6 | future_4w | 0.509 | 0.685 | 0.419 | 486 |
+| 2026-10-07T19:34:40.907471Z | 6 | future_8w | 0.536 | 0.693 | 0.430 | 512 |
 | 2026-10-09T19:58:24.408739Z | 6 | future_4w | 0.509 | 0.685 | 0.419 | 486 |
+| 2026-10-09T19:58:24.408739Z | 6 | future_8w | 0.536 | 0.693 | 0.430 | 512 |
 | 2026-10-13T20:42:14.868088Z | 6 | future_4w | 0.509 | 0.685 | 0.419 | 486 |
+| 2026-10-13T20:42:14.868088Z | 6 | future_8w | 0.536 | 0.693 | 0.430 | 512 |
 | 2026-10-16T18:35:02.577990Z | 7 | future_4w | 0.497 | 0.683 | 0.421 | 480 |
+| 2026-10-16T18:35:02.577990Z | 7 | future_8w | 0.531 | 0.692 | 0.443 | 511 |
 | 2026-10-20T19:05:47.647359Z | 7 | future_4w | 0.515 | 0.689 | 0.438 | 480 |
+| 2026-10-20T19:05:47.647359Z | 7 | future_8w | 0.545 | 0.698 | 0.460 | 511 |
 | 2026-10-28T13:35:13.959756Z | 9 | future_4w | 0.498 | 0.683 | 0.434 | 478 |
+| 2026-11-08T12:03:52.838780Z | 10 | future_4w | 0.458 | 0.668 | 0.398 | 478 |
+| 2026-11-10T21:15:10.418308Z | 10 | future_4w | 0.458 | 0.668 | 0.398 | 478 |
+| 2026-11-13T21:08:46.329353Z | 11 | future_4w | 0.457 | 0.668 | 0.407 | 477 |
+| 2026-11-17T22:51:50.869484Z | 11 | future_4w | 0.457 | 0.668 | 0.407 | 477 |
+| 2026-11-20T22:06:04.711999Z | 12 | future_4w | 0.441 | 0.661 | 0.386 | 482 |
+| 2026-11-24T23:49:34.639872Z | 12 | future_4w | 0.440 | 0.661 | 0.386 | 482 |
 
 ## Interpretation guardrails
 
