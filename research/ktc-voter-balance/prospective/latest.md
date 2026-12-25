@@ -12,7 +12,7 @@ This evaluation freezes a KTC rating snapshot, then scores raw and voter-balance
 
 ## Evidence volume
 
-- Distinct rating snapshots: **112**
+- Distinct rating snapshots: **113**
 - Eligible future ballots: **89**
 - Distinct future voters: **5**
 - Evidence threshold: **30 ballots** and **4 voters**
@@ -143,7 +143,8 @@ Negative `balanced_minus_raw` log-loss/Brier deltas favor the balanced model.
 | 2026-12-21T22:09:30.952859Z | 2026-12-22T20:28:45.315211Z | 0 | 0 | — | — |
 | 2026-12-22T20:28:45.315211Z | 2026-12-23T20:01:58.850410Z | 0 | 0 | — | — |
 | 2026-12-23T20:01:58.850410Z | 2026-12-24T20:04:06.257774Z | 0 | 0 | — | — |
-| 2026-12-24T20:04:06.257774Z | current | 0 | 0 | — | — |
+| 2026-12-24T20:04:06.257774Z | 2026-12-25T19:58:04.147799Z | 0 | 0 | — | — |
+| 2026-12-25T19:58:04.147799Z | current | 0 | 0 | — | — |
 
 ## Decision rule
 
