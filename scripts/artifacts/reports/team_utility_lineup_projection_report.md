@@ -34,7 +34,7 @@
 | Just Run Power | 100.0% | 17/17 | 0 |
 | Sunday Brunson  | 100.0% | 17/17 | 0 |
 | Narroway Farms M714 | 100.0% | 17/17 | 0 |
-| Landry's Hat | 97.1% | 17/17 | 0 |
+| Landry's Hat | 97.2% | 17/17 | 0 |
 | Pullham Bluecocks  | 94.4% | 17/17 | 0 |
 | Cock Mchorse 🐴 | 94.4% | 17/17 | 0 |
 | Jersey Bagels | 100.0% | 17/17 | 0 |
