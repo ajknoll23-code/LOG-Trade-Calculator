@@ -30,7 +30,8 @@ for i in rank:
     t=teams[i]; a,b,c=totals[i]
     lines.append(f"| {name(i)} | {record(t)} | {t['points_for']:.2f} | {t['max_points_for']:.2f} | {a:.2f} | {b:.2f} | {c:.2f} |")
 lines+=["","## Weekly overview",""]
-for p,i in sorted(weekly[max(weekly)],reverse=True)[:3]: lines.append(f"- {name(i)}: {p:.2f} points last week.")
+last_label="in the latest completed regular-season week" if s["week"]>s.get("regular_season_end",18) else "last week"
+for p,i in sorted(weekly[max(weekly)],reverse=True)[:3]: lines.append(f"- {name(i)}: {p:.2f} points {last_label}.")
 lines+=["","## Matchups",""]
 for m in s["matchups"]:
     a,b=m["roster_ids"]; h=m["historical_regular_season_wlt"]
@@ -39,6 +40,12 @@ for m in s["matchups"]:
         t=teams[i]; avg=statistics.mean(x["points"] for x in t["last_three"])
         lines.append(f"- {name(i)}: {record(t)}, last-three average {avg:.2f}.")
     lines+=["- Consensus projection: unavailable.",""]
+if s.get("unassigned_teams"):
+    lines+=["### Teams without a Sleeper-assigned matchup", "",
+            "No opponent is assigned in the retrieved playoff feed. This does not establish a bye or a completed matchup.", ""]
+    for team in s["unassigned_teams"]:
+        lines.append(f"- {name(team['roster_id'])}: assignment pending or independent.")
+    lines.append("")
 lines+=["## Weekly high-score awards",""]
 awards=[]
 for w,rows in sorted(weekly.items()):

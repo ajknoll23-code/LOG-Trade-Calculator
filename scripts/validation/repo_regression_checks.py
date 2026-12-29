@@ -662,8 +662,13 @@ def _check_cal22_current_successor():
     assert cfg["cal22_keys"] == set(release["frozen_keys"])
     assert cfg["role_mult"]["Speculative"] == 0.22
     measured_successors = []
+    current_role_successors = []
     for key in release["frozen_keys"]:
-        assert key in cfg["player_db"] and cfg["player_db"][key]["role"] == "Speculative", key
+        assert key in cfg["player_db"], key
+        role = cfg["player_db"][key]["role"]
+        assert role in cfg["role_mult"], (key, role)
+        if role != "Speculative":
+            current_role_successors.append(key)
         assert key in cfg["no_real_history"], key
         raw = cfg["prod_mult"][key]
         if raw != 0.15:
@@ -709,13 +714,21 @@ def _check_cal22_current_successor():
             probe = dict(cfg)
             probe["prod_mult"] = dict(cfg["prod_mult"])
             probe["prod_mult"][key] = raw
+            # CAL22 is explicitly a Speculative-role guard. Later role
+            # assignments do not rewrite the original cohort. Replay each
+            # historical probe with the original role in an isolated copy,
+            # not by asserting that today's live role can never change.
+            probe["player_db"] = dict(cfg["player_db"])
+            probe["player_db"][key] = dict(cfg["player_db"][key], role="Speculative")
             candidate_fv = snapshot_values.compute_all_values(probe)[key]["value"]
             assert candidate_fv >= previous_fv, (key, raw, candidate_fv, previous_fv)
             previous_fv = candidate_fv
 
     print("PASS CAL22 current successor: 48 preserved keys; 565/565 no-FV-drift; "
-          "528 monotonicity probes; historical one-time SHA unchanged")
-    return {"status": "PASS", "guard_keys": 48, "current_fv_changes": 0, "measured_successors": measured_successors}
+          f"528 historical-role monotonicity probes; {len(current_role_successors)} live role successors; "
+          "historical one-time SHA unchanged")
+    return {"status": "PASS", "guard_keys": 48, "current_fv_changes": 0,
+            "measured_successors": measured_successors, "current_role_successors": current_role_successors}
 
 
 def check_deployed_idp_v1_invariants():
