@@ -7,7 +7,7 @@
 - Production files mutated: **0**
 - Deployment authorized: **No**
 - Frozen candidate matrix: **120 V2 variants + deployed control**
-- Completed consecutive weeks: **15**
+- Completed consecutive weeks: **16**
 
 ## Frozen protocol
 
@@ -27,9 +27,9 @@
 
 ## Completed outcome state
 
-- Outcome refresh: `2026-12-22T20:44:42.413251Z`
-- Completed weeks recognized: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]**
-- Consecutive prefix used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]**
+- Outcome refresh: `2026-12-29T21:46:35.003744Z`
+- Completed weeks recognized: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]**
+- Consecutive prefix used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]**
 
 ## weeks_1_to_4
 
@@ -131,25 +131,25 @@ Phase-8 monitoring reference rank: **64 / 121**
 | 9 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.646471 | 0.030299 | 0.735326 |
 | 10 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.64646 | 0.030288 | 0.734766 |
 
-## weeks_1_to_15
+## weeks_1_to_16
 
-Weeks: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]**  
-Active normal-candidate players: **506**  
+Weeks: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]**  
+Active normal-candidate players: **509**  
 Deployed control rank: **94 / 121**  
-Phase-8 monitoring reference rank: **68 / 121**
+Phase-8 monitoring reference rank: **69 / 121**
 
 | Rank | Variant | FP wt | History wt | Ranks | Floor | Primary Spearman | Δ vs deployed | Pairwise |
 |---:|---|---:|---:|---|---:|---:|---:|---:|
-| 1 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.641117 | 0.024115 | 0.734869 |
-| 2 | `fp_0.75__history_0.25__documented__floor_0.20` | 75% | 25% | documented | 0.20 | 0.640538 | 0.023536 | 0.73628 |
-| 3 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.639699 | 0.022697 | 0.732322 |
-| 4 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.639298 | 0.022296 | 0.732791 |
-| 5 | `fp_0.75__history_0.25__evidence_hybrid__floor_0.15` | 75% | 25% | evidence_hybrid | 0.15 | 0.639087 | 0.022085 | 0.734724 |
-| 6 | `fp_1.00__history_0.25__documented__floor_0.15` | 100% | 25% | documented | 0.15 | 0.638809 | 0.021807 | 0.734309 |
-| 7 | `fp_0.25__history_0.25__documented__floor_0.20` | 25% | 25% | documented | 0.20 | 0.638517 | 0.021515 | 0.735592 |
-| 8 | `fp_1.00__history_0.25__documented__floor_0.20` | 100% | 25% | documented | 0.20 | 0.638499 | 0.021497 | 0.735266 |
-| 9 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.638255 | 0.021253 | 0.732906 |
-| 10 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.638055 | 0.021053 | 0.733348 |
+| 1 | `fp_0.75__history_0.25__documented__floor_0.15` | 75% | 25% | documented | 0.15 | 0.642153 | 0.023902 | 0.735749 |
+| 2 | `fp_0.75__history_0.25__documented__floor_0.20` | 75% | 25% | documented | 0.20 | 0.64146 | 0.023209 | 0.737002 |
+| 3 | `fp_0.75__history_0.25__documented__floor_0.05` | 75% | 25% | documented | 0.05 | 0.640789 | 0.022538 | 0.733145 |
+| 4 | `fp_0.75__history_0.25__documented__floor_0.10` | 75% | 25% | documented | 0.10 | 0.640265 | 0.022014 | 0.733604 |
+| 5 | `fp_1.00__history_0.25__documented__floor_0.15` | 100% | 25% | documented | 0.15 | 0.639919 | 0.021668 | 0.735127 |
+| 6 | `fp_0.75__history_0.25__evidence_hybrid__floor_0.15` | 75% | 25% | evidence_hybrid | 0.15 | 0.639868 | 0.021617 | 0.735781 |
+| 7 | `fp_1.00__history_0.25__documented__floor_0.20` | 100% | 25% | documented | 0.20 | 0.639749 | 0.021498 | 0.736111 |
+| 8 | `fp_0.25__history_0.25__documented__floor_0.20` | 25% | 25% | documented | 0.20 | 0.639391 | 0.02114 | 0.736371 |
+| 9 | `fp_0.00__history_0.25__documented__floor_0.15` | 0% | 25% | documented | 0.15 | 0.639044 | 0.020793 | 0.733643 |
+| 10 | `fp_0.25__history_0.25__documented__floor_0.15` | 25% | 25% | documented | 0.15 | 0.638981 | 0.02073 | 0.734205 |
 
 ## Stability
 

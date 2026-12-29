@@ -16,8 +16,8 @@
 ## Artifact coverage
 
 - Total projected players: **1631**
-- Position counts: **{"DB": 369, "DL": 373, "LB": 243, "QB": 85, "RB": 165, "TE": 154, "WR": 242}**
-- Source counts: **{"fantasypros_normalized_fallback": 64, "idp_v1_both": 513, "idp_v1_fp_only": 4, "idp_v1_no_new_data": 2, "idp_v1_sleeper_only": 466, "sleeper_league_scored": 582}**
+- Position counts: **{"DB": 368, "DL": 372, "LB": 243, "QB": 85, "RB": 164, "TE": 155, "WR": 244}**
+- Source counts: **{"fantasypros_normalized_fallback": 62, "idp_v1_both": 513, "idp_v1_fp_only": 4, "idp_v1_no_new_data": 3, "idp_v1_sleeper_only": 463, "sleeper_league_scored": 586}**
 
 ## Current league validation
 
