@@ -10,10 +10,10 @@ Status: **`STABILITY_REVIEW_ELIGIBLE`**
 - Frozen candidate SHA256: `ab24d5d1a1483ada04c6ce44154dc58bba6b1ba16c520fbeaf71e199851297e6`
 - Frozen at: **2026-09-05T22:16:28.841347Z**
 - First eligible future week: **1**
-- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]**
+- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]**
 - Full frozen candidate universe: **518**
 - Primary real-history cohort: **426**
-- Primary players with an active game: **419**
+- Primary players with an active game: **420**
 
 ## Frozen replacement-rank families
 
@@ -34,22 +34,22 @@ The future replacement point is derived from the realized future data itself via
 
 | Family | Pos-balanced MAE | Pos-balanced RMSE | Pooled MAE | Δ MAE vs control | Positions available |
 |---|---:|---:|---:|---:|---:|
-| `legacy_control` | 0.2937 | 0.3766 | 0.2915 | — | 7 |
-| `prior_limited_evidence` | 0.2769 | 0.3550 | 0.2710 | -0.0168 | 7 |
-| `stable_positions_only` | 0.2667 | 0.3430 | 0.2591 | -0.0270 | 7 |
-| `full_phase2_leaders` | 0.2565 | 0.3347 | 0.2504 | -0.0372 | 7 |
+| `legacy_control` | 0.3108 | 0.3940 | 0.3052 | — | 7 |
+| `prior_limited_evidence` | 0.2943 | 0.3721 | 0.2851 | -0.0165 | 7 |
+| `stable_positions_only` | 0.2839 | 0.3592 | 0.2728 | -0.0269 | 7 |
+| `full_phase2_leaders` | 0.2652 | 0.3444 | 0.2581 | -0.0456 | 7 |
 
 ## Future-only replacement structure
 
 | Pos | Future split rank | Replacement player | Active PPG at split |
 |---|---:|---|---:|
-| QB | 32 | jj mccarthy | 12.1320 |
-| RB | 17 | blake corum | 16.3500 |
-| WR | 26 | pat bryant | 11.6900 |
-| TE | 17 | kyle pitts | 6.6464 |
-| DL | 14 | chase young | 11.3393 |
-| LB | 19 | quincy williams | 13.5893 |
-| DB | 29 | christian gonzalez | 9.2708 |
+| QB | 34 | cade klubnik | 10.5533 |
+| RB | 16 | jonah coleman | 16.2909 |
+| WR | 26 | nico collins | 11.7231 |
+| TE | 15 | tucker kraft | 6.8577 |
+| DL | 14 | aidan hutchinson | 11.6944 |
+| LB | 22 | patrick queen | 13.4000 |
+| DB | 27 | jalen pitre | 9.6731 |
 
 ## Secondary availability-inclusive metric
 
@@ -57,10 +57,10 @@ The same candidate-independent future-relative-production test using cumulative 
 
 | Family | Pos-balanced MAE | Δ MAE vs control | Pooled MAE |
 |---|---:|---:|---:|
-| `legacy_control` | 0.3597 | — | 0.3559 |
-| `prior_limited_evidence` | 0.3455 | -0.0142 | 0.3381 |
-| `stable_positions_only` | 0.3366 | -0.0230 | 0.3272 |
-| `full_phase2_leaders` | 0.3318 | -0.0278 | 0.3228 |
+| `legacy_control` | 0.3700 | — | 0.3664 |
+| `prior_limited_evidence` | 0.3529 | -0.0171 | 0.3449 |
+| `stable_positions_only` | 0.3447 | -0.0253 | 0.3345 |
+| `full_phase2_leaders` | 0.3400 | -0.0300 | 0.3301 |
 
 ## Readiness ladder
 
