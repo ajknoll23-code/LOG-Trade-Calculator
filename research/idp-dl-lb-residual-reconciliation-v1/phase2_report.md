@@ -4,18 +4,18 @@
 
 - First eligible future week: **4**
 - Pre-discovery weeks excluded forever: **1, 2, 3**
-- Completed eligible prefix: **[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]**
-- Eligible completed-week count: **12**
+- Completed eligible prefix: **[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]**
+- Eligible completed-week count: **13**
 - Production changed: **No**
 - Deployment authorized: **No**
 
 Stability review is eligible; any deployment still requires a separate preregistered decision study.
 
-## weeks_4_to_15_cumulative
+## weeks_4_to_16_cumulative
 
-- C0 − control Spearman: **0.015043250405694708**
+- C0 − control Spearman: **0.017299737966548878**
 - C0 − control pairwise accuracy: **0.010582010582010581**
-- MAE improvement (control − C0): **0.009551114163827146**
+- MAE improvement (control − C0): **0.010186475345827894**
 
 ## weeks_4_to_7
 
