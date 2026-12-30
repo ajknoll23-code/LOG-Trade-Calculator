@@ -9,7 +9,7 @@ Status: **`STABILITY_REVIEW_ELIGIBLE`**
 
 - Frozen at: **2026-09-06T01:51:36.482597Z**
 - Frozen prediction SHA256: `bfe708b0aa991a2cfbafbb008b60944349fc040134e4bcd67f8d3cf79691ca47`
-- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]**
+- Completed consecutive weeks used: **[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]**
 - Full structural-allocation universe: **549**
 - Primary real-history cohort: **441**
 
@@ -28,19 +28,19 @@ Same-position pairs are excluded. A common global scale cannot change this metri
 
 | Variant | Players | Pairwise accuracy | Comparable cross-position pairs |
 |---|---:|---:|---:|
-| `deployed_control` | 427 | 0.7379 | 76364 |
-| `bridge_50` | 427 | 0.7518 | 76364 |
+| `deployed_control` | 428 | 0.7358 | 76752 |
+| `bridge_50` | 428 | 0.7478 | 76752 |
 
-Bridge-50 pairwise accuracy delta vs control: **+0.0138**
+Bridge-50 pairwise accuracy delta vs control: **+0.0120**
 
 ## Secondary normalized-error metric
 
 | Variant | Min-max MAE | Min-max RMSE |
 |---|---:|---:|
-| `deployed_control` | 0.1545 | 0.1934 |
-| `bridge_50` | 0.1087 | 0.1466 |
+| `deployed_control` | 0.1536 | 0.1926 |
+| `bridge_50` | 0.1103 | 0.1478 |
 
-Bridge-50 normalized MAE delta vs control: **-0.0459**
+Bridge-50 normalized MAE delta vs control: **-0.0433**
 
 ## Weekly structural allocation audit
 
@@ -61,6 +61,7 @@ Bridge-50 normalized MAE delta vs control: **-0.0459**
 | 13 | Yes | 21 | 32 | 31 | 12 | 34 | 35 | 27 |
 | 14 | Yes | 22 | 31 | 31 | 12 | 31 | 35 | 30 |
 | 15 | Yes | 22 | 33 | 29 | 12 | 30 | 38 | 28 |
+| 16 | Yes | 22 | 34 | 28 | 12 | 31 | 34 | 31 |
 
 ## Readiness ladder
 
