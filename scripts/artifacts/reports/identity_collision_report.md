@@ -22,9 +22,9 @@ Production resolver covering QB / RB / WR / TE / DL / LB / DB.
 
 - `name_collision_resolved_by_position_team`: **4**
 - `name_found_position_incompatible`: **2**
-- `name_position_team_confirmed`: **1028**
+- `name_position_team_confirmed`: **1026**
 - `no_sleeper_name_candidate`: **13**
-- `previous_authoritative_stable_id_preserved`: **34**
+- `previous_authoritative_stable_id_preserved`: **36**
 - `previous_authoritative_stable_id_preserved_position_changed`: **2**
 
 ## Manual-review rows
